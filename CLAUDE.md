@@ -71,4 +71,4 @@ uv sync
 
 ## Branch Policy
 
-AI-generated feature branches: `ai/<short-task-name>`.
+AI-generated feature branches: `<type>/<short-task-name>`, where type is one of `feat`, `fix`, `docs`, `refactor`, `test`, `chore` (e.g. `fix/empty-party-name`).

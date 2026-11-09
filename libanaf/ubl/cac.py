@@ -54,7 +54,7 @@ class PartyIdentification(BaseXmlModel, tag="PartyIdentification", ns="cac", nsm
 
 
 class PartyName(BaseXmlModel, tag="PartyName", ns="cac", nsmap=NSMAP):
-    name: str = element(tag="Name", ns="cbc", nsmap=NSMAP)
+    name: Optional[str] = element(tag="Name", default=None, ns="cbc", nsmap=NSMAP)
 
 
 class TaxScheme(BaseXmlModel, tag="TaxScheme", ns="cac", nsmap=NSMAP):

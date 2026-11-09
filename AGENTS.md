@@ -88,7 +88,7 @@ All code changes must:
 
 ## 5. Branch & Commit Policy
 
-- All AI-generated changes go in **feature branches** (`ai/<short-task-name>`)
+- All AI-generated changes go in **feature branches** (`<type>/<short-task-name>`, type is one of `feat`, `fix`, `docs`, `refactor`, `test`, `chore`)
 - PRs must:
   - Reference related brief in `ai/briefs/`
   - Include **"How to verify"** steps
