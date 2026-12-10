@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from rich.console import Console
 
-from libanaf.config import Settings
 from libanaf.cli.invoices.product_summary import render_product_summary
+from libanaf.config import Settings
 from libanaf.invoices.product_summary import (
     build_product_summary_rows,
     collect_documents,
@@ -23,6 +23,7 @@ FIXTURES = REPO_ROOT / "tests" / "fixtures"
 @pytest.fixture()
 def dummy_settings() -> Settings:
     from libanaf.config import AuthSettings, StorageSettings
+
     return Settings(
         auth=AuthSettings(
             client_id="test_client",

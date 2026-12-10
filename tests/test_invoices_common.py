@@ -1,4 +1,3 @@
-
 from datetime import date, datetime
 from decimal import Decimal
 from unittest.mock import MagicMock

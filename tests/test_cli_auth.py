@@ -1,6 +1,5 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
 from typer.testing import CliRunner
 
 from libanaf.cli import app
@@ -13,6 +12,7 @@ runner = CliRunner()
 def _make_settings() -> Settings:
     """Create a minimal Settings object for testing."""
     from libanaf.config import AuthSettings
+
     return Settings(
         auth=AuthSettings(
             client_id="test_client",

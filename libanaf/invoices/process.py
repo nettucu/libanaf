@@ -5,7 +5,6 @@ import zipfile
 from pathlib import Path
 
 import aiofiles
-import httpx
 from httpx import AsyncClient, HTTPStatusError, ReadTimeout, Response
 from lxml import etree
 from pydantic import ValidationError

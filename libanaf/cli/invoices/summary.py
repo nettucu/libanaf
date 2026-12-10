@@ -46,9 +46,7 @@ def summary(
         rows = summarize_invoices(invoice_number, supplier_name, start_date, end_date)
     except DateValidationError as exc:
         if exc.code == "both_required":
-            console.print(
-                "[bold red]Error: both --start-date and --end-date must be supplied together.[/bold red]"
-            )
+            console.print("[bold red]Error: both --start-date and --end-date must be supplied together.[/bold red]")
         elif exc.code == "start_after_end":
             console.print("[bold red]Error: --start-date must be before or equal to --end-date.[/bold red]")
         else:  # pragma: no cover - defensive branch

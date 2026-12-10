@@ -7,19 +7,19 @@ into structured summary rows. Display/rendering is handled by the CLI layer.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from collections.abc import Sequence
 
 from libanaf.config import Settings, get_settings
-from libanaf.ubl.credit_note import CreditNote
-from libanaf.ubl.invoice import Invoice
 from libanaf.invoices.common import (
     ensure_date_range,
     extract_supplier_name,
 )
 from libanaf.invoices.query import collect_documents
+from libanaf.ubl.credit_note import CreditNote
+from libanaf.ubl.invoice import Invoice
 
 logger = logging.getLogger(__name__)
 

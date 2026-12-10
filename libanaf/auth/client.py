@@ -7,11 +7,10 @@ from typing import Any
 import jwt
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 
-from libanaf.config import save_tokens
-from libanaf.exceptions import AuthorizationError
-
 from libanaf.auth.server import OAuthCallbackServer
 from libanaf.auth.tls import ensure_tls_cert
+from libanaf.config import save_tokens
+from libanaf.exceptions import AuthorizationError
 
 logger = logging.getLogger(__name__)
 

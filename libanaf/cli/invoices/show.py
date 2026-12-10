@@ -294,7 +294,7 @@ class InvoiceRenderer:
         text = party.get_display_str()["formatted"]
         return Panel(Text(text), title=title, padding=(0, 1))
 
-    def _build_doc_meta(self, doc: Invoice | CreditNote) -> Panel | None:  # noqa: D401
+    def _build_doc_meta(self, doc: Invoice | CreditNote) -> Panel | None:
         return None
 
     def _build_lines_table(self, doc: Invoice | CreditNote) -> Table:

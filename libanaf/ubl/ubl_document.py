@@ -5,15 +5,15 @@ Credit Notes) plus utilities to parse a UBL XML file and to work with
 embedded attachments.
 """
 
-# ruff: noqa: UP045, UP035, UP006
+# ruff: noqa: UP045
 # disabled some rules becasue of pydantic-xml usage
 
 import datetime
 import logging
 from pathlib import Path
 from typing import Optional, TypeVar
-from lxml import etree  # pyright: ignore
 
+from lxml import etree  # pyright: ignore
 from pydantic_xml import BaseXmlModel, element, wrapped
 
 from libanaf.ubl.cac import (
