@@ -18,14 +18,19 @@ exposed as `libanaf = "libanaf.cli:app"`. It is used by `~/work/cabinet`.
 ## Commands
 
 ```bash
-uv sync                                                    # Install dependencies
+uv sync --extra cli                                        # Install dependencies (dev group included)
 uv run libanaf --help                                      # All commands; each group has its own --help
-uv run python -m pytest tests/                             # All tests
-uv run python -m pytest tests/test_config.py::test_name    # One test
-uv run ruff format . && uv run ruff check . --fix          # Format and lint
+
+# Code quality: all four must pass before a task is done
+uv run ruff format .
+uv run ruff check . --fix
+uv run pyrefly check                                       # the only type checker (ADR 0001)
+uv run pytest tests/                                       # add -k <name> or ::test_name while iterating
+git config core.hooksPath .githooks                        # Once per clone: pre-commit = gitleaks, ruff, pyrefly, tests
 ```
 
-A task is done when ruff and the tests pass.
+`.githooks/` also runs the Git LFS hooks (the `*.zip` files are in LFS); keep those calls when editing them. CI
+(`.github/workflows/ci.yml`, `gitleaks.yml`) runs the same checks plus a full-history gitleaks scan.
 
 ## Configuration
 

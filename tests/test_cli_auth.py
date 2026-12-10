@@ -1,6 +1,5 @@
 from unittest.mock import MagicMock, patch
 
-import pytest
 from typer.testing import CliRunner
 
 from libanaf.cli import app
@@ -13,6 +12,7 @@ runner = CliRunner()
 def _make_settings() -> Settings:
     """Create a minimal Settings object for testing."""
     from libanaf.config import AuthSettings
+
     return Settings(
         auth=AuthSettings(
             client_id="test_client",
@@ -55,6 +55,6 @@ def test_auth_retries_on_denied():
 
                 with patch("libanaf.cli.auth.save_tokens") as mock_save:
                     with patch("typer.confirm", return_value=True):
-                        result = runner.invoke(app, ["auth"])
+                        runner.invoke(app, ["auth"])
                         assert mock_client.get_access_token.call_count == 2
                         mock_save.assert_called_once_with(success_token)

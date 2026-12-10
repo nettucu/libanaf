@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from libanaf.invoices._utils import is_invoice_downloaded

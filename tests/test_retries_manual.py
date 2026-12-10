@@ -3,7 +3,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from libanaf.config import Settings, get_settings
 from libanaf.invoices.list import fetch_invoice_list
 
 

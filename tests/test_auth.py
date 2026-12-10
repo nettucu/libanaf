@@ -1,8 +1,9 @@
-import pytest
 from unittest.mock import MagicMock, patch
+
+import pytest
 from werkzeug.datastructures import MultiDict
 
-from libanaf.auth import OAuthCallbackServer, AnafAuthClient
+from libanaf.auth import AnafAuthClient, OAuthCallbackServer
 from libanaf.exceptions import AuthorizationError
 
 

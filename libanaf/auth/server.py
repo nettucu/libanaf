@@ -52,7 +52,7 @@ class OAuthCallbackServer:
         """
         q = Queue()
 
-        @Request.application  # type: ignore[arg-type]
+        @Request.application
         def code_request(request: Request) -> Response:
             """Handle the redirect from ANAF with the authorization result."""
             logger.debug(request)

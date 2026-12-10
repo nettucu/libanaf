@@ -1,0 +1,4 @@
+#!/bin/sh
+# Git LFS hook, kept because core.hooksPath bypasses .git/hooks.
+command -v git-lfs >/dev/null 2>&1 || { echo "git-lfs not found on PATH; LFS files (*.zip) will not be handled." >&2; exit 2; }
+git lfs post-checkout "$@"

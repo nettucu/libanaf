@@ -53,7 +53,9 @@ def _print_pdf(path: Path, printer: str | None, copies: int, console: Console) -
     try:
         subprocess.run(cmd, check=True)
         printer_label = printer or "default printer"
-        console.print(f"🖨️  Sent to [cyan]{printer_label}[/cyan]: {path.name} ({copies} cop{'y' if copies == 1 else 'ies'})")
+        console.print(
+            f"🖨️  Sent to [cyan]{printer_label}[/cyan]: {path.name} ({copies} cop{'y' if copies == 1 else 'ies'})"
+        )
         logger.info("Printed %s to %s (%d copies)", path, printer_label, copies)
     except FileNotFoundError:
         console.print("[red]✗[/red] lpr not found — is CUPS installed?")
@@ -68,9 +70,13 @@ def render_pdf(
     supplier_name: Annotated[str | None, typer.Option("--supplier-name", "-s", help="Supplier Name")] = None,
     start_date: Annotated[datetime | None, typer.Option("--start-date", "-sd", help="Start Date")] = None,
     end_date: Annotated[datetime | None, typer.Option("--end-date", "-ed", help="End Date")] = None,
-    open_pdf: Annotated[bool, typer.Option("--open", help="Open each PDF with the default desktop viewer (xdg-open).")] = False,
+    open_pdf: Annotated[
+        bool, typer.Option("--open", help="Open each PDF with the default desktop viewer (xdg-open).")
+    ] = False,
     send_to_printer: Annotated[bool, typer.Option("--print", help="Send each PDF to a CUPS printer.")] = False,
-    printer: Annotated[str | None, typer.Option("--printer", help="CUPS printer name. Defaults to the system default printer.")] = None,
+    printer: Annotated[
+        str | None, typer.Option("--printer", help="CUPS printer name. Defaults to the system default printer.")
+    ] = None,
     copies: Annotated[int, typer.Option("--copies", help="Number of copies to print (requires --print).", min=1)] = 1,
 ) -> None:
     """Generate PDF invoices locally from UBL XML files (no ANAF API call).

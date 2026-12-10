@@ -1,4 +1,4 @@
-# ruff: noqa: UP045, UP035, UP006
+# ruff: noqa: UP045
 # disabled some rules becasue of pydantic-xml usage
 
 import datetime

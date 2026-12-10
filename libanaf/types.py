@@ -1,7 +1,7 @@
-from enum import Enum
+from enum import StrEnum
 
 
-class Filter(str, Enum):
+class Filter(StrEnum):
     E = "E"
     T = "T"
     P = "P"
@@ -9,4 +9,4 @@ class Filter(str, Enum):
 
 
 # Canonical location is libanaf.ubl.units; re-exported here for backward compatibility.
-from libanaf.ubl.units import UNIT_CODES as UNIT_CODES  # noqa: E402, F401
+from libanaf.ubl.units import UNIT_CODES as UNIT_CODES  # noqa: E402

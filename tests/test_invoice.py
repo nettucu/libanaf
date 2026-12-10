@@ -10,7 +10,6 @@ import pytest
 from libanaf.ubl.invoice import Invoice
 from libanaf.ubl.ubl_document import UBLDocument, parse_ubl_document
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES_DIR = REPO_ROOT / "tests" / "fixtures"
 SAMPLE_INVOICE_PATH = FIXTURES_DIR / "invoice-3444171368_4277109404.xml"

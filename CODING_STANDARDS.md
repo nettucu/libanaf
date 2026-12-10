@@ -1,7 +1,8 @@
 # Coding standards
 
 Rules a reviewer checks by judgement. Rules a tool enforces live in its config, not here: formatting, the
-120-character limit, double quotes and imports in `ruff.toml`.
+120-character limit, double quotes and imports in `ruff.toml`, types in `[tool.pyrefly]` (ADR 0001), secrets and
+personal data in `.gitleaks.toml`.
 
 ## Python
 

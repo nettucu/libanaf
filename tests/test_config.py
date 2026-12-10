@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from libanaf.config import Settings, get_settings, save_tokens
+from libanaf.config import get_settings, save_tokens
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,9 +36,7 @@ def test_settings_anaf_defaults(tmp_path, monkeypatch):
     """Test that Settings has correct ANAF default endpoint values."""
     env_file = tmp_path / ".env.test"
     env_file.write_text(
-        "LIBANAF_AUTH__CLIENT_ID=x\n"
-        "LIBANAF_AUTH__CLIENT_SECRET=y\n"
-        "LIBANAF_AUTH__REDIRECT_URI=https://localhost\n"
+        "LIBANAF_AUTH__CLIENT_ID=x\nLIBANAF_AUTH__CLIENT_SECRET=y\nLIBANAF_AUTH__REDIRECT_URI=https://localhost\n"
     )
     monkeypatch.setenv("LIBANAF_ENV_FILE", str(env_file))
 

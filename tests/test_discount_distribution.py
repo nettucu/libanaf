@@ -1,4 +1,5 @@
 from decimal import Decimal
+
 from libanaf.invoices.product_summary import build_product_summary_rows
 from libanaf.ubl.ubl_document import parse_ubl_document_from_string
 from tests.test_product_summary import FIXTURES

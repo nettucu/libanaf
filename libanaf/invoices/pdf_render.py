@@ -62,6 +62,7 @@ _ITEM_COLS = [_USABLE_W * r / sum(_ITEM_RATIOS) for r in _ITEM_RATIOS]
 
 # ── Theme ──────────────────────────────────────────────────────────────────────
 
+
 @dataclass
 class PdfTheme:
     """Colour and line-weight configuration for the invoice PDF.
@@ -72,47 +73,27 @@ class PdfTheme:
 
     # ── Backgrounds ───────────────────────────────────────────────────────────
     # Very light blue-gray used for the title row and section column headers.
-    header_bg: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#F8FAFB")
-    )
+    header_bg: colors.Color = field(default_factory=lambda: colors.HexColor("#F8FAFB"))
     # Slightly darker accent used for column-header rows inside tables.
-    section_header_bg: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#EEF2F5")
-    )
+    section_header_bg: colors.Color = field(default_factory=lambda: colors.HexColor("#EEF2F5"))
     # Even rows in the items table get this subtle tint.
-    alt_row_bg: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#F4F7F6")
-    )
+    alt_row_bg: colors.Color = field(default_factory=lambda: colors.HexColor("#F4F7F6"))
     # "Total de plata" row background — light green, easy on toner.
-    total_highlight_bg: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#D1FAE5")
-    )
+    total_highlight_bg: colors.Color = field(default_factory=lambda: colors.HexColor("#D1FAE5"))
 
     # ── Text ──────────────────────────────────────────────────────────────────
-    primary: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#1F2937")
-    )
-    secondary: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#4B5563")
-    )
+    primary: colors.Color = field(default_factory=lambda: colors.HexColor("#1F2937"))
+    secondary: colors.Color = field(default_factory=lambda: colors.HexColor("#4B5563"))
     # Used for the large FACTURA / NOTA DE CREDIT heading.
-    title: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#111827")
-    )
+    title: colors.Color = field(default_factory=lambda: colors.HexColor("#111827"))
     # Text colour inside the highlighted total row.
-    total_highlight_text: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#065F46")
-    )
+    total_highlight_text: colors.Color = field(default_factory=lambda: colors.HexColor("#065F46"))
 
     # ── Lines ─────────────────────────────────────────────────────────────────
     # Light gray used for all inner grid lines (0.5 pt).
-    grid: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#D1D5DB")
-    )
+    grid: colors.Color = field(default_factory=lambda: colors.HexColor("#D1D5DB"))
     # Slightly darker outer border.
-    border: colors.Color = field(
-        default_factory=lambda: colors.HexColor("#9CA3AF")
-    )
+    border: colors.Color = field(default_factory=lambda: colors.HexColor("#9CA3AF"))
 
     # ── Weights ───────────────────────────────────────────────────────────────
     grid_width: float = 0.5
@@ -123,6 +104,7 @@ DEFAULT_THEME = PdfTheme()
 
 
 # ── Low-level helpers ──────────────────────────────────────────────────────────
+
 
 def _p(
     text: str,
@@ -140,7 +122,7 @@ def _p(
         fontSize=size,
         leading=size + leading_extra,
         textColor=color,
-        alignment=align,
+        alignment=align,  # pyrefly: ignore[bad-argument-type]  # TA_* ints are valid; stub lists them partly
     )
     return Paragraph(safe, style)
 
@@ -161,6 +143,7 @@ def _fmt_pct(value: float | None) -> str:
 
 
 # ── Domain helpers ─────────────────────────────────────────────────────────────
+
 
 def _doc_type_label(is_credit: bool) -> str:
     return "NOTA DE CREDIT" if is_credit else "F A C T U R A"
@@ -246,6 +229,7 @@ def _delivery_lines(doc: DocumentType) -> list[str]:
 
 # ── Section builders ───────────────────────────────────────────────────────────
 
+
 def _build_title_bar(doc: DocumentType, is_credit: bool, t: PdfTheme) -> Table:
     """Section A — full-width title bar.
 
@@ -262,10 +246,7 @@ def _build_title_bar(doc: DocumentType, is_credit: bool, t: PdfTheme) -> Table:
     order_part = ""
     if doc.order_reference and doc.order_reference.id:
         order_part = f"   |   Nr. comanda {doc.order_reference.id}"
-    subtitle = (
-        f"Nr. {doc.id}   |   Data {doc.issue_date.strftime('%d/%m/%Y')}"
-        f"   |   Scadenta {due_str}{order_part}"
-    )
+    subtitle = f"Nr. {doc.id}   |   Data {doc.issue_date.strftime('%d/%m/%Y')}   |   Scadenta {due_str}{order_part}"
 
     data = [
         [
@@ -281,24 +262,28 @@ def _build_title_bar(doc: DocumentType, is_credit: bool, t: PdfTheme) -> Table:
     ]
 
     table = Table(data, colWidths=[col_w, col_w, col_w])
-    table.setStyle(TableStyle([
-        # Both rows share the same pastel header background
-        ("BACKGROUND",    (0, 0), (-1, -1), t.header_bg),
-        # Outer border
-        ("BOX",           (0, 0), (-1, -1), t.border_width, t.border),
-        # Only a thin bottom line between the two rows
-        ("LINEBELOW",     (0, 0), (-1, 0), t.grid_width, t.grid),
-        # Remove vertical dividers inside the title row so it reads as one unit
-        ("LINEBEFORE",    (1, 0), (1, 0), t.grid_width, t.grid),
-        ("LINEBEFORE",    (2, 0), (2, 0), t.grid_width, t.grid),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0, 0), (-1, 0), 8),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 8),
-        ("TOPPADDING",    (0, 1), (-1, 1), 4),
-        ("BOTTOMPADDING", (0, 1), (-1, 1), 4),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 6),
-    ]))
+    table.setStyle(
+        TableStyle(
+            [
+                # Both rows share the same pastel header background
+                ("BACKGROUND", (0, 0), (-1, -1), t.header_bg),
+                # Outer border
+                ("BOX", (0, 0), (-1, -1), t.border_width, t.border),
+                # Only a thin bottom line between the two rows
+                ("LINEBELOW", (0, 0), (-1, 0), t.grid_width, t.grid),
+                # Remove vertical dividers inside the title row so it reads as one unit
+                ("LINEBEFORE", (1, 0), (1, 0), t.grid_width, t.grid),
+                ("LINEBEFORE", (2, 0), (2, 0), t.grid_width, t.grid),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, 0), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 8),
+                ("TOPPADDING", (0, 1), (-1, 1), 4),
+                ("BOTTOMPADDING", (0, 1), (-1, 1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
     return table
 
 
@@ -335,16 +320,20 @@ def _build_info_table(doc: DocumentType, t: PdfTheme) -> Table:
     ]
 
     table = Table(data, colWidths=[col_w, col_w, col_w])
-    table.setStyle(TableStyle([
-        ("BACKGROUND",    (0, 0), (-1, 0), t.section_header_bg),
-        ("BOX",           (0, 0), (-1, -1), t.border_width, t.border),
-        ("INNERGRID",     (0, 0), (-1, -1), t.grid_width, t.grid),
-        ("VALIGN",        (0, 0), (-1, -1), "TOP"),
-        ("TOPPADDING",    (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 5),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 5),
-    ]))
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), t.section_header_bg),
+                ("BOX", (0, 0), (-1, -1), t.border_width, t.border),
+                ("INNERGRID", (0, 0), (-1, -1), t.grid_width, t.grid),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
     return table
 
 
@@ -371,23 +360,23 @@ def _build_items_table(doc: DocumentType, is_credit: bool, t: PdfTheme) -> Table
     rows: list[list] = [headers]
     style_cmds: list[tuple] = [
         # Header row
-        ("BACKGROUND",    (0, 0), (-1, 0), t.section_header_bg),
-        ("FONTNAME",      (0, 0), (-1, 0), FONT_B),
-        ("FONTSIZE",      (0, 0), (-1, 0), 7),
-        ("TOPPADDING",    (0, 0), (-1, 0), 5),
+        ("BACKGROUND", (0, 0), (-1, 0), t.section_header_bg),
+        ("FONTNAME", (0, 0), (-1, 0), FONT_B),
+        ("FONTSIZE", (0, 0), (-1, 0), 7),
+        ("TOPPADDING", (0, 0), (-1, 0), 5),
         ("BOTTOMPADDING", (0, 0), (-1, 0), 5),
         # Outer border + grid
-        ("BOX",           (0, 0), (-1, -1), t.border_width, t.border),
-        ("INNERGRID",     (0, 0), (-1, -1), t.grid_width, t.grid),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
+        ("BOX", (0, 0), (-1, -1), t.border_width, t.border),
+        ("INNERGRID", (0, 0), (-1, -1), t.grid_width, t.grid),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         # Data rows
-        ("FONTNAME",      (0, 1), (-1, -1), FONT_N),
-        ("FONTSIZE",      (0, 1), (-1, -1), 8),
-        ("TOPPADDING",    (0, 1), (-1, -1), 3),
+        ("FONTNAME", (0, 1), (-1, -1), FONT_N),
+        ("FONTSIZE", (0, 1), (-1, -1), 8),
+        ("TOPPADDING", (0, 1), (-1, -1), 3),
         ("BOTTOMPADDING", (0, 1), (-1, -1), 3),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 3),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 3),
-        ("TEXTCOLOR",     (0, 1), (-1, -1), t.primary),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+        ("TEXTCOLOR", (0, 1), (-1, -1), t.primary),
     ]
 
     if isinstance(doc, Invoice):
@@ -420,17 +409,19 @@ def _build_items_table(doc: DocumentType, is_credit: bool, t: PdfTheme) -> Table
         base_value *= sign
         vat_value *= sign
 
-        rows.append([
-            _p(str(idx), size=8, align=TA_CENTER, color=t.secondary),
-            _p(cod_vamal, size=7, color=t.secondary),
-            _p(line.item.name, size=8, color=t.primary),
-            _p(str(unit_code), size=8, align=TA_CENTER, color=t.secondary),
-            _p(_fmt_qty(qty), size=8, align=TA_RIGHT, color=t.primary),
-            _p(_fmt_money(unit_price, currency), size=8, align=TA_RIGHT, color=t.primary),
-            _p(_fmt_money(base_value, currency), size=8, align=TA_RIGHT, color=t.primary),
-            _p(_fmt_pct(percent), size=8, align=TA_CENTER, color=t.secondary),
-            _p(_fmt_money(vat_value, currency), size=8, align=TA_RIGHT, color=t.primary),
-        ])
+        rows.append(
+            [
+                _p(str(idx), size=8, align=TA_CENTER, color=t.secondary),
+                _p(cod_vamal, size=7, color=t.secondary),
+                _p(line.item.name, size=8, color=t.primary),
+                _p(str(unit_code), size=8, align=TA_CENTER, color=t.secondary),
+                _p(_fmt_qty(qty), size=8, align=TA_RIGHT, color=t.primary),
+                _p(_fmt_money(unit_price, currency), size=8, align=TA_RIGHT, color=t.primary),
+                _p(_fmt_money(base_value, currency), size=8, align=TA_RIGHT, color=t.primary),
+                _p(_fmt_pct(percent), size=8, align=TA_CENTER, color=t.secondary),
+                _p(_fmt_money(vat_value, currency), size=8, align=TA_RIGHT, color=t.primary),
+            ]
+        )
 
         # Subtle alternating rows — every even data row gets a light tint
         if idx % 2 == 0:
@@ -451,14 +442,18 @@ def _build_notes(doc: DocumentType, t: PdfTheme) -> Table | None:
 
     cell = _p(f"Note: {text}", size=8, color=t.secondary)
     table = Table([[cell]], colWidths=[_USABLE_W])
-    table.setStyle(TableStyle([
-        ("BOX",           (0, 0), (-1, -1), t.grid_width, t.grid),
-        ("TOPPADDING",    (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 6),
-        ("BACKGROUND",    (0, 0), (-1, -1), t.header_bg),
-    ]))
+    table.setStyle(
+        TableStyle(
+            [
+                ("BOX", (0, 0), (-1, -1), t.grid_width, t.grid),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("BACKGROUND", (0, 0), (-1, -1), t.header_bg),
+            ]
+        )
+    )
     return table
 
 
@@ -481,16 +476,14 @@ def _build_totals_footer(doc: DocumentType, is_credit: bool, t: PdfTheme) -> Tab
     val_w = totals_col_w * 0.46
 
     def _lbl(text: str, bold: bool = False, color: colors.Color | None = None) -> Paragraph:
-        return _p(text, font=FONT_B if bold else FONT_N, size=8,
-                  color=color or t.primary)
+        return _p(text, font=FONT_B if bold else FONT_N, size=8, color=color or t.primary)
 
     def _val(text: str, bold: bool = False, color: colors.Color | None = None) -> Paragraph:
-        return _p(text, font=FONT_B if bold else FONT_N, size=8,
-                  align=TA_RIGHT, color=color or t.primary)
+        return _p(text, font=FONT_B if bold else FONT_N, size=8, align=TA_RIGHT, color=color or t.primary)
 
     totals_data = [
-        [_lbl("Total (fara TVA)"),  _val(_fmt_money(total_no_vat, currency))],
-        [_lbl("TVA"),               _val(_fmt_money(total_vat, currency))],
+        [_lbl("Total (fara TVA)"), _val(_fmt_money(total_no_vat, currency))],
+        [_lbl("TVA"), _val(_fmt_money(total_vat, currency))],
         [
             _lbl("Total de plata", bold=True, color=t.total_highlight_text),
             _val(_fmt_money(total_payable, currency), bold=True, color=t.total_highlight_text),
@@ -498,43 +491,51 @@ def _build_totals_footer(doc: DocumentType, is_credit: bool, t: PdfTheme) -> Tab
     ]
 
     totals_inner = Table(totals_data, colWidths=[lbl_w, val_w])
-    totals_inner.setStyle(TableStyle([
-        ("FONTNAME",      (0, 0), (-1, -1), FONT_N),
-        ("FONTSIZE",      (0, 0), (-1, -1), 8),
-        ("TOPPADDING",    (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 6),
-        # Outer box + inner grid in light gray
-        ("BOX",           (0, 0), (-1, -1), t.border_width, t.border),
-        ("INNERGRID",     (0, 0), (-1, -2), t.grid_width, t.grid),
-        # Separator line above the highlighted total row
-        ("LINEABOVE",     (0, -1), (-1, -1), t.border_width, t.border),
-        # Light green highlight for "Total de plata" — no heavy ink
-        ("BACKGROUND",    (0, -1), (-1, -1), t.total_highlight_bg),
-        ("FONTNAME",      (0, -1), (-1, -1), FONT_B),
-        ("FONTSIZE",      (0, -1), (-1, -1), 9),
-    ]))
+    totals_inner.setStyle(
+        TableStyle(
+            [
+                ("FONTNAME", (0, 0), (-1, -1), FONT_N),
+                ("FONTSIZE", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                # Outer box + inner grid in light gray
+                ("BOX", (0, 0), (-1, -1), t.border_width, t.border),
+                ("INNERGRID", (0, 0), (-1, -2), t.grid_width, t.grid),
+                # Separator line above the highlighted total row
+                ("LINEABOVE", (0, -1), (-1, -1), t.border_width, t.border),
+                # Light green highlight for "Total de plata" — no heavy ink
+                ("BACKGROUND", (0, -1), (-1, -1), t.total_highlight_bg),
+                ("FONTNAME", (0, -1), (-1, -1), FONT_B),
+                ("FONTSIZE", (0, -1), (-1, -1), 9),
+            ]
+        )
+    )
 
     sig_text = _p(
-        "Furnizor,\n\n___________________________"
-        "\n\n\nCumparator,\n\n___________________________",
+        "Furnizor,\n\n___________________________\n\n\nCumparator,\n\n___________________________",
         size=8,
         color=t.secondary,
     )
 
     outer = Table([[sig_text, totals_inner]], colWidths=[sig_col_w, totals_col_w])
-    outer.setStyle(TableStyle([
-        ("VALIGN",        (0, 0), (-1, -1), "TOP"),
-        ("TOPPADDING",    (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
-    ]))
+    outer.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ]
+        )
+    )
     return outer
 
 
 # ── Layout helpers ─────────────────────────────────────────────────────────────
+
 
 class _FillToBottom(Flowable):
     """Expands to fill remaining page space minus *reserved* points.
@@ -548,15 +549,16 @@ class _FillToBottom(Flowable):
         Flowable.__init__(self)
         self._reserved = reserved
 
-    def wrap(self, availWidth: float, availHeight: float):
-        self._h = max(0.0, availHeight - self._reserved)
-        return availWidth, self._h
+    def wrap(self, aW: float, aH: float):
+        self._h = max(0.0, aH - self._reserved)
+        return aW, self._h
 
     def draw(self) -> None:
         pass
 
 
 # ── Public API ─────────────────────────────────────────────────────────────────
+
 
 def local_pdf_path(doc: DocumentType, dlds_dir: Path) -> Path:
     """Return the on-disk path for a document's locally-rendered PDF.

@@ -6,13 +6,13 @@ from pathlib import Path
 import pytest
 from rich.console import Console
 
+from libanaf.cli.invoices.summary import render_summary
 from libanaf.config import Settings
 from libanaf.invoices.summary import (
     build_summary_rows,
     collect_documents,
     summarize_invoices,
 )
-from libanaf.cli.invoices.summary import render_summary
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
@@ -21,6 +21,7 @@ FIXTURES = REPO_ROOT / "tests" / "fixtures"
 @pytest.fixture()
 def dummy_settings() -> Settings:
     from libanaf.config import AuthSettings, StorageSettings
+
     return Settings(
         auth=AuthSettings(
             client_id="test_client",

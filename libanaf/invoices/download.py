@@ -14,7 +14,6 @@ from rich.progress import (
     TextColumn,
 )
 
-from libanaf.types import Filter
 from libanaf.auth import AnafAuthClient
 from libanaf.config import get_settings
 from libanaf.exceptions import TokenExpiredError
@@ -22,6 +21,7 @@ from libanaf.failure_tracker import record_network_failure, record_success
 from libanaf.invoices._retry import anaf_retrying
 from libanaf.invoices.list import fetch_invoice_list
 from libanaf.notifications import send_network_failure_alert, send_token_expired_alert
+from libanaf.types import Filter
 
 
 def is_invoice_downloaded(message: dict[str, str], download_dir: Path) -> bool:
@@ -39,6 +39,7 @@ def is_invoice_downloaded(message: dict[str, str], download_dir: Path) -> bool:
     id_solicitare: str = message["id_solicitare"]
     possible_filenames = [f"{invoice_id}.zip", f"{id_solicitare}.zip", f"efactura_{id_solicitare}.zip"]
     return any((download_dir / filename).exists() for filename in possible_filenames)
+
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -211,7 +212,8 @@ def download(days: int | None = 60, cif: int | None = 12345678, filter: Filter |
             n_total = len(messages) if isinstance(messages, list) else 0
             console.print("[bold green]All invoices are already downloaded.[/bold green]")
             logger.info(
-                f"ANAF listed {n_total} message(s); all already present locally in {download_dir} — no download requests made"
+                f"ANAF listed {n_total} message(s); all already present locally in {download_dir}"
+                " — no download requests made"
             )
             if settings.notification.email_to:
                 record_success(settings.state.state_file)

@@ -5,16 +5,20 @@ Credit Notes) plus utilities to parse a UBL XML file and to work with
 embedded attachments.
 """
 
-# ruff: noqa: UP045, UP035, UP006
+# ruff: noqa: UP045
 # disabled some rules becasue of pydantic-xml usage
 
 import datetime
 import logging
 from pathlib import Path
-from typing import Optional, TypeVar
-from lxml import etree  # pyright: ignore
+from typing import TYPE_CHECKING, Optional, TypeVar
 
+from lxml import etree  # pyright: ignore
 from pydantic_xml import BaseXmlModel, element, wrapped
+
+if TYPE_CHECKING:
+    from libanaf.ubl.credit_note import CreditNote
+    from libanaf.ubl.invoice import Invoice
 
 from libanaf.ubl.cac import (
     AccountingCustomerParty,
@@ -132,10 +136,12 @@ class UBLDocument(BaseXmlModel):
             OSError: If writing to the destination path fails.
         """
         with open(destination, "wb") as dest:
-            dest.write(self.additional_document_reference.attachment.embedded_binary_document)  # pyright: ignore
+            # AttributeError is the documented contract when there is no attachment.
+            # pyrefly: ignore[missing-attribute]
+            dest.write(self.additional_document_reference.attachment.embedded_binary_document)
 
 
-def parse_ubl_document(xml_file: str | Path) -> UBLDocument:
+def parse_ubl_document(xml_file: str | Path) -> "Invoice | CreditNote":
     """Parse a UBL XML file into a typed document model.
 
     Supports the following UBL document types based on the XML root:
@@ -162,7 +168,7 @@ def parse_ubl_document(xml_file: str | Path) -> UBLDocument:
         return parse_ubl_document_from_string(file.read(), xml_file)
 
 
-def parse_ubl_document_from_string(xml_string: str, xml_file: Path | None = None) -> UBLDocument:
+def parse_ubl_document_from_string(xml_string: str, xml_file: Path | None = None) -> "Invoice | CreditNote":
     """Parse a UBL XML string into a typed document model.
 
     Supports the following UBL document types based on the XML root:
@@ -187,12 +193,11 @@ def parse_ubl_document_from_string(xml_string: str, xml_file: Path | None = None
             "Supported types are: 'Invoice', 'CreditNote'."
         )
 
-    ubl_document: UBLDocument
     if local_name == "Invoice":
         from libanaf.ubl.invoice import Invoice
 
         ubl_document = Invoice.from_xml(xml_string.encode("utf-8"))
-    elif local_name == "CreditNote":
+    else:
         from libanaf.ubl.credit_note import CreditNote
 
         ubl_document = CreditNote.from_xml(xml_string.encode("utf-8"))

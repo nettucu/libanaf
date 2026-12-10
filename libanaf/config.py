@@ -13,6 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class AuthSettings(BaseModel):
     """OAuth2 credentials and ANAF authorization endpoints."""
+
     client_id: str
     client_secret: str
     redirect_uri: str
@@ -23,6 +24,7 @@ class AuthSettings(BaseModel):
 
 class ConnectionSettings(BaseModel):
     """Runtime session tokens and TLS certificate paths for the OAuth callback server."""
+
     access_token: str | None = None
     refresh_token: str | None = None
     tls_cert_file: Path | None = None
@@ -31,6 +33,7 @@ class ConnectionSettings(BaseModel):
 
 class EfacturaSettings(BaseModel):
     """ANAF e-Factura REST API endpoint URLs."""
+
     upload_url: str = "https://api.anaf.ro/prod/FCTEL/rest/upload"
     message_state_url: str = "https://api.anaf.ro/prod/FCTEL/rest/stareMesaj"
     message_list_url: str = "https://api.anaf.ro/prod/FCTEL/rest/listaMesajeFactura"
@@ -50,12 +53,14 @@ class SpvSettings(BaseModel):
 
 class StorageSettings(BaseModel):
     """Local filesystem paths and default query parameters."""
+
     download_dir: Path = Path("dlds/")
     default_cif: int = 12345678
 
 
 class RetrySettings(BaseModel):
     """Retry policy for HTTP requests to ANAF APIs."""
+
     count: int = 3
     delay: int = 5
     backoff_factor: int = 2
@@ -64,6 +69,7 @@ class RetrySettings(BaseModel):
 
 class LogSettings(BaseModel):
     """Logging configuration paths."""
+
     config: Path | None = None
     file: Path | None = None
 
@@ -162,10 +168,7 @@ def setup_logging(verbose: bool, settings: Settings) -> None:
 
 def _setup_requests_logging() -> None:
     """Enable verbose logging for HTTP libraries."""
-    try:
-        import http.client as http_client
-    except ImportError:
-        import httplib as http_client  # type: ignore
+    import http.client as http_client
 
     http_client.HTTPConnection.debuglevel = 1
     logging.getLogger("urllib3").setLevel(logging.DEBUG)

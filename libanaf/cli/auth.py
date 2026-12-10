@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
 import jwt
@@ -171,7 +171,7 @@ def _print_token_panel(raw_token: str | None, title: str) -> None:
 
     for claim, value in sorted(claims.items()):
         if claim in _TIMESTAMP_CLAIMS and isinstance(value, (int, float)):
-            dt = datetime.fromtimestamp(value, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+            dt = datetime.fromtimestamp(value, tz=UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
             table.add_row(claim, f"{value}  ({dt})")
         else:
             table.add_row(claim, str(value))
