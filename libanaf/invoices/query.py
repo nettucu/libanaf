@@ -36,9 +36,12 @@ def _parse_and_filter_file(
     if not isinstance(doc, DocumentType):
         return None
 
-    if start_date and doc.issue_date < start_date:
+    from libanaf.invoices.common import normalize_date
+
+    start, end = normalize_date(start_date), normalize_date(end_date)
+    if start and doc.issue_date < start:
         return None
-    if end_date and doc.issue_date > end_date:
+    if end and doc.issue_date > end:
         return None
     if invoice_number and invoice_number.lower() not in doc.id.lower():
         return None

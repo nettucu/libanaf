@@ -168,10 +168,7 @@ def setup_logging(verbose: bool, settings: Settings) -> None:
 
 def _setup_requests_logging() -> None:
     """Enable verbose logging for HTTP libraries."""
-    try:
-        import http.client as http_client
-    except ImportError:
-        import httplib as http_client  # type: ignore
+    import http.client as http_client
 
     http_client.HTTPConnection.debuglevel = 1
     logging.getLogger("urllib3").setLevel(logging.DEBUG)

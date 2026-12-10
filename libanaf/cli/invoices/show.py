@@ -178,7 +178,7 @@ def display_documents(docs: list[Invoice | CreditNote]) -> None:
                 line = cast(CreditNoteLine, line)
                 quantity_str = str(line.credited_quantity)
 
-            price_str = f"{line.price.price_amount:.2f}"  # pyright: ignore
+            price_str = f"{line.price.price_amount:.2f}"  # pyrefly: ignore[missing-attribute]  # cac:Price is mandatory on a line
 
             table.add_row(item_name, quantity_str, price_str)
 
@@ -339,7 +339,7 @@ class InvoiceRenderer:
             discount_value = 0.0
             try:
                 if getattr(line, "allowance_charge", None):
-                    for ac in line.allowance_charge:  # type: ignore[attr-defined]
+                    for ac in line.allowance_charge:
                         if ac and ac.charge_indicator is False and ac.amount is not None:
                             discount_value += float(ac.amount)
             except Exception:
@@ -451,7 +451,7 @@ class InvoiceRenderer:
             if getattr(doc, "allowance_charge", None):
                 dsum = 0.0
                 csum = 0.0
-                for ac in doc.allowance_charge:  # type: ignore[attr-defined]
+                for ac in doc.allowance_charge:
                     if not ac or ac.amount is None:
                         continue
                     if ac.charge_indicator is False:

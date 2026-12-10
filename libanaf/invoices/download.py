@@ -212,7 +212,8 @@ def download(days: int | None = 60, cif: int | None = 12345678, filter: Filter |
             n_total = len(messages) if isinstance(messages, list) else 0
             console.print("[bold green]All invoices are already downloaded.[/bold green]")
             logger.info(
-                f"ANAF listed {n_total} message(s); all already present locally in {download_dir} — no download requests made"
+                f"ANAF listed {n_total} message(s); all already present locally in {download_dir}"
+                " — no download requests made"
             )
             if settings.notification.email_to:
                 record_success(settings.state.state_file)

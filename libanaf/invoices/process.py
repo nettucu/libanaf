@@ -99,7 +99,7 @@ async def convert_to_pdf(
         try:
             async for attempt in anaf_retrying(settings.retry, logger):
                 with attempt:
-                    response = await client.post(url=url, headers=headers, data=data, timeout=30.0)
+                    response = await client.post(url=url, headers=headers, content=data, timeout=30.0)
                     response.raise_for_status()
         except Exception as e:
             logger.error(f"Error converting {xml}: {e}")

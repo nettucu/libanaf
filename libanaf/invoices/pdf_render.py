@@ -122,7 +122,7 @@ def _p(
         fontSize=size,
         leading=size + leading_extra,
         textColor=color,
-        alignment=align,
+        alignment=align,  # pyrefly: ignore[bad-argument-type]  # TA_* ints are valid; stub lists them partly
     )
     return Paragraph(safe, style)
 
@@ -549,9 +549,9 @@ class _FillToBottom(Flowable):
         Flowable.__init__(self)
         self._reserved = reserved
 
-    def wrap(self, availWidth: float, availHeight: float):
-        self._h = max(0.0, availHeight - self._reserved)
-        return availWidth, self._h
+    def wrap(self, aW: float, aH: float):
+        self._h = max(0.0, aH - self._reserved)
+        return aW, self._h
 
     def draw(self) -> None:
         pass

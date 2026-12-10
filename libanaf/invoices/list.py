@@ -65,6 +65,7 @@ async def fetch_invoice_list(
 
     logger.info(f"Requesting invoice list from ANAF: GET {base_url} params={params}")
 
+    response_data: dict = {}  # always set on success; anaf_retrying re-raises on failure
     try:
         async for attempt in anaf_retrying(settings.retry, logger):
             with attempt:

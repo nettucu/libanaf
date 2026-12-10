@@ -133,9 +133,8 @@ def _build_rows_for_document(document: Invoice | CreditNote) -> list[ProductSumm
     sign = Decimal("-1") if isinstance(document, CreditNote) else Decimal("1")
 
     # Header Totals
-    total_invoice = Decimal(document.legal_monetary_total.tax_inclusive_amount)
+    total_invoice = Decimal(document.legal_monetary_total.tax_inclusive_amount or 0)
     total_payable = Decimal(document.legal_monetary_total.payable_amount)
-    prepaid_amount = Decimal(document.legal_monetary_total.prepaid_amount)
     tax_exclusive_target = _get_tax_exclusive_amount(document)
     tax_total_target = Decimal(document.tax_total.tax_amount)
 
@@ -312,7 +311,7 @@ def _prepare_line_entries(document: Invoice | CreditNote) -> list[_LineComputati
     if discount_entries and product_entries:
         # Sum the total value of the discount lines (e.g. -112.40)
         # We use line_ext_amount because that captures the full value of that line
-        total_special_discount = sum(e.line_ext_amount for e in discount_entries)
+        total_special_discount = sum((e.line_ext_amount for e in discount_entries), Decimal(0))
 
         logger.debug(f"Found {len(discount_entries)} discount lines totaling {total_special_discount}. Distributing...")
 
