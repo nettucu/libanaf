@@ -12,7 +12,7 @@ from libanaf.ubl.ubl_document import UBLDocument, parse_ubl_document
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES_DIR = REPO_ROOT / "tests" / "fixtures"
-SAMPLE_INVOICE_PATH = FIXTURES_DIR / "invoice-3444171368_4277109404.xml"
+SAMPLE_INVOICE_PATH = FIXTURES_DIR / "invoice-sample.xml"
 DLDS_DIR = REPO_ROOT / "dlds"
 # Real downloads are local only (dlds/ is gitignored); in CI the parametrized test is skipped as an empty set.
 DLDS_XML_FILES = tuple(path.resolve() for path in sorted(DLDS_DIR.glob("*.xml")))

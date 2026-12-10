@@ -6,7 +6,7 @@ from tests.test_product_summary import FIXTURES
 
 
 def test_distribute_fake_discount_lines() -> None:
-    # XML reproducing the structure of dlds/a real invoice.xml
+    # XML reproducing the structure of a real invoice
     # Line 1: 10 units @ 23.5290 = 235.29
     # Line 2: -1 unit @ 82.77 = -82.77 (DISCOUNT 10%)
     # Total Net: 235.29 - 82.77 = 152.52

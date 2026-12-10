@@ -65,7 +65,7 @@ The gross value of an invoice line (quantity × price), before line discounts.
 **Allowance**:
 A discount on a line, an `AllowanceCharge` with `ChargeIndicator=false`. Its `Amount` may be negative.
 Taxable amount = Line extension amount − |Allowance|; VAT is computed on the taxable amount.
-Example (`tests/fixtures/invoice-discounts-terra-dent-5770358448_5485396796.xml`): 10 × 8.32 = 83.20 gross,
+Example (`tests/fixtures/invoice-line-discounts.xml`): 10 × 8.32 = 83.20 gross,
 8.32 discount, 74.88 taxable, 15.72 VAT at 21 %, 90.60 total.
 
 **Processing**:

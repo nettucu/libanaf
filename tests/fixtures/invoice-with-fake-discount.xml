@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <Invoice xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2" xmlns:udt="urn:oasis:names:specification:ubl:schema:xsd:UnqualifiedDataTypes-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:ccts="urn:un:unece:uncefact:documentation:2" xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:qdt="urn:oasis:names:specification:ubl:schema:xsd:QualifiedDataTypes-2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <cbc:UBLVersionID>2.1</cbc:UBLVersionID>
   <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:efactura.mfinante.ro:CIUS-RO:1.0.1</cbc:CustomizationID>
@@ -34,7 +34,7 @@
       <cac:PartyLegalEntity>
         <cbc:RegistrationName>FURNIZOR F SRL</cbc:RegistrationName>
         <cbc:CompanyID>REF-0013</cbc:CompanyID>
-        <cbc:CompanyLegalForm>Capital social: 6000</cbc:CompanyLegalForm>
+        <cbc:CompanyLegalForm>Capital social 200 RON</cbc:CompanyLegalForm>
       </cac:PartyLegalEntity>
       <cac:Contact>
         <cbc:Name>Contact</cbc:Name>

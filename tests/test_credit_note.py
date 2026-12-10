@@ -9,7 +9,7 @@ from libanaf.ubl.ubl_document import parse_ubl_document
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES_DIR = REPO_ROOT / "tests" / "fixtures"
-SAMPLE_CREDIT_NOTE_PATH = FIXTURES_DIR / "credit_note-4710432411.xml"
+SAMPLE_CREDIT_NOTE_PATH = FIXTURES_DIR / "credit-note.xml"
 
 
 def test_parse_credit_note():
@@ -20,9 +20,6 @@ def test_parse_credit_note():
     assert credit_note.document_currency_code == "RON"
     assert credit_note.issue_date == date(2025, 2, 11)
     assert credit_note.accounting_supplier_party.party.party_legal_entity.registration_name == "FURNIZOR A SRL"
-    assert (
-        credit_note.accounting_customer_party.party.party_legal_entity.registration_name
-        == "CLIENT TEST SRL"
-    )
+    assert credit_note.accounting_customer_party.party.party_legal_entity.registration_name == "CLIENT TEST SRL"
     assert credit_note.legal_monetary_total.payable_amount == pytest.approx(699.01)
     assert credit_note.tax_total.tax_amount == pytest.approx(111.61)

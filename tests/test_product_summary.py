@@ -50,7 +50,7 @@ def test_collect_documents_without_filters() -> None:
 
 
 def test_build_rows_distribute_document_discounts() -> None:
-    xml_content = (FIXTURES / "invoice-discounts-gursk-4249721031_4705345743.xml").read_text()
+    xml_content = (FIXTURES / "invoice-line-discounts-many.xml").read_text()
     document = parse_ubl_document_from_string(xml_content)
     rows = build_product_summary_rows([document])
 
@@ -69,7 +69,7 @@ def test_build_rows_distribute_document_discounts() -> None:
 
 
 def test_build_rows_handles_credit_note() -> None:
-    credit_note = parse_ubl_document(FIXTURES / "credit_note-4710432411.xml")
+    credit_note = parse_ubl_document(FIXTURES / "credit-note.xml")
     rows = build_product_summary_rows([credit_note])
 
     assert len(rows) == 1

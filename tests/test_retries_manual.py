@@ -45,3 +45,10 @@ async def test_fetch_invoice_list_retries(mock_settings):
         await fetch_invoice_list()
 
         assert mock_client.get.call_count == 3
+
+
+@pytest.mark.asyncio
+async def test_fetch_invoice_list_requires_a_cif(mock_settings):
+    mock_settings.return_value.storage.default_cif = None
+    with pytest.raises(ValueError, match="LIBANAF_STORAGE__DEFAULT_CIF"):
+        await fetch_invoice_list(days=1)
