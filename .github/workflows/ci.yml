@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2  # no moving major tag after v7
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --extra cli --locked
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Lint
+        run: uv run ruff check .
+      - name: Type check
+        run: uv run pyrefly check
+      - name: No legacy type ignores
+        run: |
+          if git grep -nE '#[[:space:]]*type:[[:space:]]*ignore' -- libanaf tests; then
+            echo "::error::Use '# pyrefly: ignore[<rule>]  # reason' instead of '# type: ignore' (ADR 0001)."
+            exit 1
+          fi
+      - name: Test
+        run: uv run pytest tests/ -q -rs

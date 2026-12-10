@@ -1,5 +1,7 @@
 # Allow lines to be as long as 120.
 line-length = 120
+extend-exclude = ["thirdparty"]
+force-exclude = true
 
 [format]
 quote-style = "double"
@@ -8,3 +10,7 @@ indent-style = "space"
 [lint.pyupgrade]
 # Preserve types, even if a file imports `from __future__ import annotations`.
 keep-runtime-typing = true
+
+[lint]
+# Pin the rule set (same as ~/work/cabinet): ruff >=0.16 default selection is much broader.
+select = ["E4", "E501", "E7", "E9", "F", "I", "UP", "RUF100"]

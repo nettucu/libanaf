@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Shows the commits about to leave this machine, then uploads Git LFS objects (core.hooksPath bypasses .git/hooks).
+set -euo pipefail
+
+zero=0000000000000000000000000000000000000000
+refs=$(cat)
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [[ -z $local_ref ]] && continue
+    [[ $local_sha == "$zero" ]] && { echo "pre-push: deleting $remote_ref"; continue; }
+    if [[ $remote_sha == "$zero" ]]; then
+        range=("$local_sha" --not --remotes)  # new branch: commits not on any remote yet
+    else
+        range=("$remote_sha..$local_sha")
+    fi
+    echo "pre-push: $local_ref -> $remote_ref"
+    git log --oneline "${range[@]}"
+done <<<"$refs"
+
+git lfs pre-push "$@" <<<"$refs"

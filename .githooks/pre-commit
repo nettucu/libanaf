@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Blocks commits that leak secrets/PII or fail lint, format, type check or tests. Enable once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+
+gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+
+mapfile -t py_files < <(git diff --cached --name-only --diff-filter=ACMR -- '*.py')
+if ((${#py_files[@]})); then
+    uv run ruff format --check "${py_files[@]}"
+    uv run ruff check "${py_files[@]}"
+fi
+uv run pyrefly check
+if git grep --cached -nE '#[[:space:]]*type:[[:space:]]*ignore' -- libanaf tests; then
+    echo "Use '# pyrefly: ignore[<rule>]  # reason' instead of '# type: ignore' (ADR 0001)." >&2
+    exit 1
+fi
+uv run pytest tests/ -q --maxfail=1
