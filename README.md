@@ -12,7 +12,7 @@ It handles:
   (fișa pe plătitor, obligații, duplicate de declarații/recipise, vector fiscal, adeverințe de venit)
 - Secure local configuration management
 
-See also: [Architecture](ARCHITECTURE.md) · [Domain Glossary](CONTEXT.md) · [AI Agent Guide](AGENTS.md)
+See also: [Architecture](docs/architecture.md) · [Glossary](GLOSSARY.md) · [Coding standards](CODING_STANDARDS.md) · [AI Agent Guide](AGENTS.md)
 
 ---
 

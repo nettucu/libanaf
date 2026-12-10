@@ -11,3 +11,9 @@ dlds/
 conf/systemd
 state/
 state/*
+
+# Agent config: only shared skills are tracked
+.claude/*
+!.claude/skills
+.agent/*
+!.agent/skills/
