@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents (Claude Code, Codex, Gemini) working in this repository. `CLAUDE.md` and `GEMINI.md` import
+Guidance for coding agents (Claude Code, Codex, Gemini) working in this repository. `CLAUDE.md` imports
 this file.
 
 ## Project overview
