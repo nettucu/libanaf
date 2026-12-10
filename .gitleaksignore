@@ -1,0 +1,16 @@
+# History-only findings: supplier IBANs printed on real invoice samples/fixtures, plus a CNP and an IBAN masked in HEAD (2026-12-10). Do not add new entries for HEAD files.
+docs/GPT.md:cnp:73
+docs/samples/4313345583_4738163791.xml:iban-ro:82
+docs/samples/4313345583_4738163791.xml:iban-ro:89
+docs/samples/credit_note-4710432411.xml:iban-ro:86
+docs/samples/credit_note-4710432411.xml:iban-ro:93
+docs/samples/inv_err-3572424771_4350132691.xml:iban-ro:75
+docs/samples/inv_err-3572424771_4350132691.xml:iban-ro:81
+docs/samples/invoice-3444171368_4277109404.xml:iban-ro:112
+docs/samples/invoice-4249721031_4705345743.xml:iban-ro:103
+libanaf/invoices/list.py:iban-ro:53
+libanaf/invoices/show.py:iban-ro:255
+libanaf/ubl/cac.py:iban-ro:97
+tests/fixtures/invoice-discounts-terra-dent-5770358448_5485396796.xml:iban-ro:106
+tests/fixtures/invoice-with-fake-discount.xml:iban-ro:75
+tests/fixtures/invoice-with-fake-discount.xml:iban-ro:82
