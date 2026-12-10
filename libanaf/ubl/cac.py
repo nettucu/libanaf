@@ -109,7 +109,7 @@ class Party(BaseXmlModel, tag="Party", search_mode="unordered", ns="cac", nsmap=
         # Reg. com.: J00/0000/2000
         # Adresa: Strada Exemplu nr. 1, ORAS TEST
         # Judet: Ilfov
-        # IBAN: RO00XXXX0000000000000001
+        # IBAN: RO00XXXX...
         # Banca: BANCA A
         """
         name = (
