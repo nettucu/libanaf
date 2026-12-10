@@ -27,8 +27,11 @@ def invoices_list(
     ] = 30,
     cif: Annotated[
         int | None,
-        typer.Argument(help="CIF-ul (numeric) pentru care se doreste sa se obtina lista de mesaje disponibile"),
-    ] = 12345678,
+        typer.Argument(
+            help="CIF-ul (numeric) pentru care se doreste sa se obtina lista de mesaje disponibile; "
+            "implicit LIBANAF_STORAGE__DEFAULT_CIF"
+        ),
+    ] = None,
     filter: Annotated[
         Filter | None,
         typer.Option(help="Parametru folosit pentru filtrarea mesajelor. Valorile acceptate sunt: E, T, P, R"),

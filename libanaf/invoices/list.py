@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 async def fetch_invoice_list(
-    days: int | None = 60, cif: int | None = 12345678, filter: Filter | None = Filter.P
+    days: int | None = 60, cif: int | None = None, filter: Filter | None = Filter.P
 ) -> dict[str, str | list[dict[str, str]]]:
     """Fetch the invoice message list from the ANAF e-Factura API.
 
@@ -32,17 +32,21 @@ async def fetch_invoice_list(
 
     Args:
         days: Number of past days to include in the query (1–60). Defaults to 60.
-        cif: Company CIF to query. Defaults to 12345678.
+        cif: Company CIF to query. Defaults to ``settings.storage.default_cif``.
         filter: Message type filter (E, T, P, R). Defaults to ``Filter.P``.
 
     Returns:
         dict: Parsed JSON response containing a ``"mesaje"`` list of message dicts.
 
     Raises:
+        ValueError: If no CIF is given and ``LIBANAF_STORAGE__DEFAULT_CIF`` is not set.
         AnafRequestError: On HTTP errors, timeouts, network errors, or when the
             API returns an ``"eroare"`` field in the response body.
     """
     settings = get_settings()
+    cif = cif or settings.storage.default_cif
+    if cif is None:
+        raise ValueError("No CIF given and LIBANAF_STORAGE__DEFAULT_CIF is not set.")
 
     base_url: str = settings.efactura.message_list_url
 

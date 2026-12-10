@@ -168,7 +168,7 @@ async def download_all_invoices(invoices_to_download: list[str], download_dir: P
             logger.debug(f"Downloaded files: {results}")
 
 
-def download(days: int | None = 60, cif: int | None = 12345678, filter: Filter | None = Filter.P) -> None:
+def download(days: int | None = 60, cif: int | None = None, filter: Filter | None = Filter.P) -> None:
     """Discover and download missing invoices.
 
     Queries the ANAF API for recent invoice messages using the given filters,
@@ -178,7 +178,7 @@ def download(days: int | None = 60, cif: int | None = 12345678, filter: Filter |
 
     Args:
         days: Number of past days to query for messages. Defaults to 30.
-        cif: Company CIF used for filtering. Defaults to 12345678.
+        cif: Company CIF used for filtering. Defaults to ``settings.storage.default_cif``.
         filter: Additional filter applied to the message list (see `Filter`).
     """
     console = Console()

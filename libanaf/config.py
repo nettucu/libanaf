@@ -55,7 +55,7 @@ class StorageSettings(BaseModel):
     """Local filesystem paths and default query parameters."""
 
     download_dir: Path = Path("dlds/")
-    default_cif: int = 12345678
+    default_cif: int | None = None  # CIF queried when none is given (LIBANAF_STORAGE__DEFAULT_CIF)
 
 
 class RetrySettings(BaseModel):
