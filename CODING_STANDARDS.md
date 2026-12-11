@@ -28,4 +28,3 @@ personal data in `.gitleaks.toml`.
 - Pytest, offline. Mock `httpx` / ANAF calls; never hit live endpoints.
 - New code in a module keeps its coverage at 85% or more.
 - UBL parse fixes add the minimal failing XML (anonymised) to `tests/fixtures/` and a test that parses it.
-- Patch where the name is looked up (`libanaf.invoices.list.get_settings`), not where it is defined.

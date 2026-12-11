@@ -1,6 +1,6 @@
 """Tests for ``download()``: the SyncOutcome of a run and whole-run failures.
 
-ANAF is an ``httpx.MockTransport`` behind the real ``EFacturaClient``; ``get_settings`` is patched until #8.
+ANAF is an ``httpx.MockTransport`` behind the real ``EFacturaClient``.
 """
 
 import functools
@@ -15,7 +15,7 @@ import jwt
 import pytest
 
 from libanaf.auth import MemoryTokenStore
-from libanaf.config import AuthSettings, RetrySettings, Settings, StorageSettings
+from libanaf.config import AuthSettings, EfacturaSettings, RetrySettings, StorageSettings
 from libanaf.exceptions import AnafRequestError, ConfigurationError, TokenExpiredError
 from libanaf.invoices.client import EFacturaClient
 from libanaf.invoices.download import SyncOutcome, download
@@ -53,15 +53,19 @@ def _token(expires_in: int) -> MemoryTokenStore:
     return MemoryTokenStore({"access_token": access, "refresh_token": "R1"})
 
 
+def _download(download_dir: Path, default_cif: int | None = 1, **kwargs) -> SyncOutcome:
+    return download(
+        storage=StorageSettings(download_dir=download_dir, default_cif=default_cif),
+        auth=AuthSettings(client_id="c", client_secret="s", redirect_uri="https://r.example"),
+        efactura=EfacturaSettings(),
+        retry=RetrySettings(count=1, delay=0, backoff_factor=0, max_delay=0),
+        **kwargs,
+    )
+
+
 @pytest.fixture
 def setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Patch settings and route the e-Factura client to a fake ANAF; return the download dir and the fake."""
-    settings = Settings(
-        auth=AuthSettings(client_id="c", client_secret="s", redirect_uri="https://r.example"),
-        storage=StorageSettings(download_dir=tmp_path, default_cif=1),
-        retry=RetrySettings(count=1, delay=0, backoff_factor=0, max_delay=0),
-    )
-    monkeypatch.setattr(download_module, "get_settings", lambda: settings)
+    """Route the e-Factura client to a fake ANAF; return the download dir and the fake."""
     anaf = FakeAnaf()
     client = functools.partial(EFacturaClient, transport=httpx.MockTransport(anaf))
     monkeypatch.setattr(download_module, "EFacturaClient", client)
@@ -85,7 +89,9 @@ def test_outcome_counts_downloaded_present_and_failed(setup) -> None:
     anaf.listed += [_message("ok"), _message("present"), _message("refused"), _message("broken")]
     progress: list[tuple[int, int]] = []
 
-    outcome = download(on_progress=lambda done, total: progress.append((done, total)), token_store=_token(3600))
+    outcome = _download(
+        download_dir, on_progress=lambda done, total: progress.append((done, total)), token_store=_token(3600)
+    )
 
     assert outcome.listed == 4
     assert outcome.already_present == 1
@@ -98,34 +104,28 @@ def test_outcome_counts_downloaded_present_and_failed(setup) -> None:
 
 
 def test_nothing_listed_is_an_empty_outcome(setup) -> None:
-    assert download(token_store=_token(3600)) == SyncOutcome(listed=0, already_present=0)
+    assert _download(setup[0], token_store=_token(3600)) == SyncOutcome(listed=0, already_present=0)
 
 
 def test_listing_failure_raises(setup) -> None:
-    _, anaf = setup
+    download_dir, anaf = setup
     anaf.list_status = 503
 
     with pytest.raises(AnafRequestError, match="503"):
-        download(token_store=_token(3600))
+        _download(download_dir, token_store=_token(3600))
 
 
-def test_no_cif_is_a_configuration_error(setup, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        download_module,
-        "get_settings",
-        lambda: Settings(auth=AuthSettings(client_id="c", client_secret="s", redirect_uri="r")),
-    )
-
+def test_no_cif_is_a_configuration_error(setup) -> None:
     with pytest.raises(ConfigurationError, match="LIBANAF_STORAGE__DEFAULT_CIF"):
-        download(token_store=_token(3600))
+        _download(setup[0], default_cif=None, token_store=_token(3600))
 
 
 def test_dead_refresh_token_raises_token_expired(setup) -> None:
-    _, anaf = setup
+    download_dir, anaf = setup
     anaf.listed.append(_message("ok"))
 
     with pytest.raises(TokenExpiredError):
-        download(token_store=_token(-10))
+        _download(download_dir, token_store=_token(-10))
 
 
 def test_import_libanaf_works_without_cli_extra() -> None:
@@ -146,7 +146,7 @@ def test_write_failure_fails_only_that_message_and_leaves_no_zip(setup) -> None:
     anaf.listed += [_message("ok"), _message("ok-unwritable")]
     (download_dir / "ok-unwritable.zip.part").mkdir()  # writing there raises IsADirectoryError, an OSError
 
-    outcome = download(token_store=_token(3600))
+    outcome = _download(download_dir, token_store=_token(3600))
 
     assert outcome.downloaded == [download_dir / "ok.zip"]
     assert set(outcome.failed) == {"ok-unwritable"}

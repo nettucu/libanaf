@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from pydantic_xml import ParsingError
 
 from libanaf.auth.tokens import TokenStore
-from libanaf.config import get_settings
+from libanaf.config import AuthSettings, EfacturaSettings, RetrySettings
 from libanaf.exceptions import AnafRequestError
 from libanaf.invoices.client import EFacturaClient
 from libanaf.ubl.ubl_document import parse_ubl_document
@@ -105,7 +105,12 @@ async def convert_to_pdf(
 
 
 async def process_invoices_async(
-    files_to_process: dict[Path, Path], semaphore: asyncio.Semaphore, token_store: TokenStore
+    files_to_process: dict[Path, Path],
+    semaphore: asyncio.Semaphore,
+    token_store: TokenStore,
+    auth: AuthSettings,
+    efactura: EfacturaSettings,
+    retry: RetrySettings,
 ) -> None:
     """Process a batch of XML→PDF conversions asynchronously.
 
@@ -116,6 +121,9 @@ async def process_invoices_async(
         files_to_process: Mapping of XML source path → PDF destination path.
         semaphore: Semaphore controlling maximum concurrent ANAF API calls.
         token_store: Holds the OAuth token; a refreshed token is saved there.
+        auth: OAuth client settings, for the token refresh.
+        efactura: e-Factura endpoint URLs.
+        retry: Retry policy for the ANAF calls.
     """
     # Local import: rich is in the [cli] extra and `import libanaf` must work without it (moves to the CLI in #6).
     from rich.console import Console
@@ -124,8 +132,7 @@ async def process_invoices_async(
     console = Console()
 
     try:
-        settings = get_settings()
-        async with EFacturaClient(settings.auth, settings.efactura, settings.retry, token_store) as client:
+        async with EFacturaClient(auth, efactura, retry, token_store) as client:
             with Progress(
                 SpinnerColumn(),
                 MofNCompleteColumn(),
@@ -205,20 +212,27 @@ def unzip_invoices(download_dir: Path) -> None:
             logger.error(f"Zip File {zip_file} is malformed: {e}. Moving on ...")
 
 
-def process_invoices(token_store: TokenStore) -> None:
+def process_invoices(
+    token_store: TokenStore,
+    *,
+    download_dir: Path,
+    auth: AuthSettings,
+    efactura: EfacturaSettings,
+    retry: RetrySettings,
+) -> None:
     """Process downloaded invoices: unzip archives and convert XML to PDF.
 
-    Reads the download directory from settings, calls ``unzip_invoices`` to
+    Calls ``unzip_invoices`` on ``download_dir`` to
     extract all ZIP files, then converts any XML files without a corresponding
     PDF to PDF via the ANAF API.
 
     Args:
         token_store: Holds the OAuth token; a refreshed token is saved there.
+        download_dir: Directory holding the downloaded ZIPs; XML and PDF files are written there.
+        auth: OAuth client settings, for the token refresh.
+        efactura: e-Factura endpoint URLs.
+        retry: Retry policy for the ANAF calls.
     """
-    settings = get_settings()
-
-    download_dir = settings.storage.download_dir
-
     unzip_invoices(download_dir=download_dir)
 
     files_to_process: dict[Path, Path] = {}
@@ -228,4 +242,4 @@ def process_invoices(token_store: TokenStore) -> None:
             files_to_process[xml_file] = pdf_file
 
     semaphore = asyncio.Semaphore(2)
-    asyncio.run(process_invoices_async(files_to_process, semaphore, token_store))
+    asyncio.run(process_invoices_async(files_to_process, semaphore, token_store, auth, efactura, retry))

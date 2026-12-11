@@ -213,7 +213,8 @@ libanaf
 ## 8. Invariants
 
 - `get_settings()` must never be called during `ctx.resilient_parsing` (tab-completion / help generation).
-- All invoice library modules call `get_settings()`, never `get_config()`.
+- Library code never calls `get_settings()` (ADR 0002): it takes settings sub-models as arguments; CLI commands pass
+  them from `ctx.obj`. `tests/test_library_boundary.py` enforces it.
 - UBL discount math: `LineExtensionAmount` is gross; `AllowanceCharge.Amount` is negative for discounts; taxable = gross − |discount|; VAT is calculated on the taxable amount.
 - ANAF message retention window: 60 days.
 - `libanaf/invoices/` has no dependency on `typer` or `rich` — display logic lives exclusively in `libanaf/cli/invoices/`.

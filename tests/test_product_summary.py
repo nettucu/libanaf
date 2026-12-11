@@ -4,11 +4,9 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
-import pytest
 from rich.console import Console
 
 from libanaf.cli.invoices.product_summary import render_product_summary
-from libanaf.config import Settings
 from libanaf.invoices.product_summary import (
     build_product_summary_rows,
     collect_documents,
@@ -18,20 +16,6 @@ from libanaf.ubl.ubl_document import parse_ubl_document, parse_ubl_document_from
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
-
-
-@pytest.fixture()
-def dummy_settings() -> Settings:
-    from libanaf.config import AuthSettings, StorageSettings
-
-    return Settings(
-        auth=AuthSettings(
-            client_id="test_client",
-            client_secret="test_secret",
-            redirect_uri="https://redirect.example",
-        ),
-        storage=StorageSettings(download_dir=FIXTURES),
-    )
 
 
 def test_collect_documents_without_filters() -> None:
@@ -81,14 +65,14 @@ def test_build_rows_handles_credit_note() -> None:
     assert row.total_per_line == Decimal("-699.01")
 
 
-def test_summarize_products_renders_table(dummy_settings: Settings) -> None:
+def test_summarize_products_renders_table() -> None:
     console = Console(record=True, width=320)
     rows = summarize_products(
         invoice_number="INV-0003",
         supplier_name=None,
         start_date=datetime(2025, 2, 1),
         end_date=datetime(2025, 2, 6),
-        settings=dummy_settings,
+        download_dir=FIXTURES,
     )
     render_product_summary(rows, output=console)
 

@@ -43,7 +43,8 @@ git config core.hooksPath .githooks                        # Once per clone: pre
 ## Invariants
 
 - `get_settings()` is cached; never call it during `ctx.resilient_parsing` (help / tab completion).
-- Invoice modules call `get_settings()`, never `get_config()`.
+- Library code never calls `get_settings()` (ADR 0002): public functions take the settings sub-models they need and
+  CLI commands pass them from `ctx.obj`. `tests/test_library_boundary.py` enforces it.
 - Library packages do not import `typer`; display belongs in `libanaf/cli/`. Exception still to clean up:
   `invoices/process.py` prints through a Rich console (imported locally, so `import libanaf` works without `[cli]`).
 - Notifications are inert until `LIBANAF_NOTIFICATION__EMAIL_TO` is set; `libanaf/sync_report.py` is the only caller of

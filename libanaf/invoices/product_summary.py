@@ -15,7 +15,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum, auto
 from pathlib import Path
 
-from libanaf.config import Settings, get_settings
 from libanaf.invoices.common import (
     ensure_date_range,
     extract_supplier_name,
@@ -69,7 +68,7 @@ def summarize_products(
     start_date: date | datetime | None,
     end_date: date | datetime | None,
     *,
-    settings: Settings | None = None,
+    download_dir: Path,
 ) -> list[ProductSummaryRow]:
     """Collect and aggregate product-level figures for matching invoice documents.
 
@@ -78,7 +77,7 @@ def summarize_products(
         supplier_name: Partial or full supplier name to filter by.
         start_date: Inclusive start date when combined with ``end_date``.
         end_date: Inclusive end date when combined with ``start_date``.
-        settings: Optional settings override; uses cached settings if not provided.
+        download_dir: Directory holding the downloaded invoice XML files.
 
     Returns:
         list[ProductSummaryRow]: Aggregated product rows (may be empty).
@@ -88,14 +87,13 @@ def summarize_products(
     """
     start, end = ensure_date_range(start_date, end_date)
 
-    app_settings = settings or get_settings()
-    dlds_dir = app_settings.storage.download_dir
+    download_dir = download_dir
     logger.debug(
-        f"product-summary: collect_documents: dir {dlds_dir} "
+        f"product-summary: collect_documents: dir {download_dir} "
         f"invoice_number={invoice_number} supplier_name={supplier_name} start={start} end={end}"
     )
 
-    search_dir = Path(dlds_dir).resolve()
+    search_dir = download_dir.resolve()
     documents = collect_documents(
         search_dir,
         invoice_number=invoice_number,

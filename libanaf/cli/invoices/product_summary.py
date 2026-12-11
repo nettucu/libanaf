@@ -9,6 +9,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from libanaf.config import Settings
 from libanaf.invoices.common import DateValidationError, format_currency
 from libanaf.invoices.product_summary import ProductSummaryRow, summarize_products
 
@@ -17,6 +18,7 @@ console = Console()
 
 
 def prod_summary(
+    ctx: typer.Context,
     invoice_number: Annotated[str | None, typer.Option("--invoice-number", "-i", help="Invoice Number")] = None,
     supplier_name: Annotated[str | None, typer.Option("--supplier-name", "-s", help="Supplier Name")] = None,
     start_date: Annotated[datetime | None, typer.Option("--start-date", "-sd", help="Start Date")] = None,
@@ -37,7 +39,10 @@ def prod_summary(
     )
 
     try:
-        rows = summarize_products(invoice_number, supplier_name, start_date, end_date)
+        settings: Settings = ctx.obj
+        rows = summarize_products(
+            invoice_number, supplier_name, start_date, end_date, download_dir=settings.storage.download_dir
+        )
     except DateValidationError as exc:
         if exc.code == "both_required":
             console.print("❌ [bold red]Error: both --start-date and --end-date must be supplied together.[/bold red]")
