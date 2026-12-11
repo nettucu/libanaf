@@ -1,6 +1,7 @@
 # Allow lines to be as long as 120.
 line-length = 120
-extend-exclude = ["thirdparty"]
+# Skills (.claude/skills links to .agent/skills) keep their examples as written; ruff >=0.17 formats Markdown.
+extend-exclude = ["thirdparty", ".agent/skills", ".claude/skills"]
 force-exclude = true
 
 [format]
