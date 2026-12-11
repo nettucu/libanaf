@@ -1,27 +1,25 @@
+from __future__ import annotations
+
 import asyncio
 import json
 import logging
 import zipfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import aiofiles
 from httpx import AsyncClient, HTTPStatusError, ReadTimeout, Response
 from lxml import etree
 from pydantic import ValidationError
 from pydantic_xml import ParsingError
-from rich.console import Console
-from rich.progress import (
-    BarColumn,
-    MofNCompleteColumn,
-    Progress,
-    SpinnerColumn,
-    TextColumn,
-)
 
 from libanaf.auth import AnafAuthClient
 from libanaf.config import get_settings
 from libanaf.invoices._retry import anaf_retrying
 from libanaf.ubl.ubl_document import parse_ubl_document
+
+if TYPE_CHECKING:
+    from rich.progress import Progress
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -141,6 +139,10 @@ async def process_invoices_async(files_to_process: dict[Path, Path], semaphore: 
         files_to_process: Mapping of XML source path → PDF destination path.
         semaphore: Semaphore controlling maximum concurrent ANAF API calls.
     """
+    # Local import: rich is in the [cli] extra and `import libanaf` must work without it (moves to the CLI in #6).
+    from rich.console import Console
+    from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn
+
     console = Console()
 
     try:

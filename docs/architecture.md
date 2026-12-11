@@ -16,6 +16,7 @@ libanaf/
 ├── types.py                 # Shared types: Filter enum (E/T/P/R)
 ├── failure_tracker.py       # Persistent JSON failure counter for sync monitoring
 ├── notifications.py         # Email alerts via smtplib (STARTTLS + auth for Gmail)
+├── sync_report.py           # report_sync(): SyncOutcome or exception → counter, alerts, exit code
 │
 ├── auth/
 │   ├── __init__.py          # Re-exports: AnafAuthClient, OAuthCallbackServer
@@ -38,7 +39,7 @@ libanaf/
 ├── invoices/
 │   ├── __init__.py          # Public API via __all__
 │   ├── list.py              # fetch_invoice_list() — async, queries listaMesajeFactura endpoint
-│   ├── download.py          # download() — fetches ZIPs, skips already-downloaded IDs
+│   ├── download.py          # download() → SyncOutcome; fetches ZIPs, skips already-downloaded IDs
 │   ├── process.py           # process_invoices() — unzip, extract XML, call ANAF xml2pdf API
 │   ├── query.py             # collect_documents() — parallel XML parsing (ThreadPoolExecutor, 8 threads)
 │   ├── summary.py           # SummaryRow, build_summary_rows(), summarize_invoices()
@@ -98,14 +99,15 @@ collect_documents(dlds/)
 
 ### Sync failure notification
 ```
-invoices download (failure path)
-  → TokenExpiredError (OAuth2Error from authlib on failed token refresh)
-      → send_token_expired_alert() immediately via smtp.gmail.com:587
-  → HTTPStatusError / Exception (network/API outage)
-      → record_network_failure(state/sync_state.json)
-      → if count >= threshold: send_network_failure_alert()
-  → success
-      → record_success() — resets counter to 0
+invoices download (CLI)
+  → download() returns SyncOutcome or raises
+  → report_sync(result, settings.notification, state_file) → exit code
+      → TokenExpiredError: send_token_expired_alert(), exit 1
+      → ConfigurationError (e.g. no CIF): send_configuration_error_alert(), exit 2
+      → other exception: record_network_failure(), exit 1
+      → SyncOutcome with failed Messages: record_network_failure(), exit 0
+      → SyncOutcome without failures: record_success(), exit 0
+      → counted failure: send_network_failure_alert() once, when count == threshold
 ```
 
 ---
@@ -161,18 +163,26 @@ Notifications are **disabled by default** (`email_to` is unset). Set `LIBANAF_NO
   - `AnafRequestError` — HTTP or API-level errors (ANAF returned `"eroare"`)
   - `AuthorizationError` — OAuth flow failures
     - `TokenExpiredError` — refresh token is invalid; hard re-auth via `libanaf auth` is required
+  - `ConfigurationError` — a required setting is missing (e.g. no CIF); also a `ValueError`
 - Retry policy: `anaf_retrying()` (tenacity) — exponential backoff on transient errors; configured via `settings.retry.*`
 - CLI layer catches library exceptions and prints user-friendly messages via Rich before exiting with non-zero code
 
-### Sync failure notifications (`download()`)
+### Sync failure notifications (`report_sync()`)
 
-`invoices/download.py::download()` distinguishes two failure modes and acts accordingly:
+`download()` does no monitoring: it returns a `SyncOutcome` (`listed`, `already_present`, `downloaded`, `failed`
+Message ID → reason) or raises. `sync_report.report_sync()` takes either and decides:
 
-| Failure type | Detection | Behaviour |
-|---|---|---|
-| Token expired | `OAuth2Error` from authlib → `TokenExpiredError` | Send email immediately, no counter |
-| Network / API error | `HTTPStatusError` or any other exception | Increment `state_file` counter; send email when count ≥ `network_failure_threshold` (default 5) |
-| Success | Normal completion | Reset counter to 0 |
+| Result | Counter | Alert | Exit |
+|---|---|---|---|
+| Every Message present or downloaded | reset | — | 0 |
+| Some Messages failed | +1 | at threshold, lists failed IDs | 0 (warning) |
+| `AnafRequestError` / other exception | +1 | at threshold, with the exception | 1 |
+| `TokenExpiredError` | untouched | immediately | 1 |
+| `ConfigurationError` | untouched | immediately | 2 |
+
+The threshold alert fires once, on the run whose count equals `network_failure_threshold` (default 5), and carries
+the real count. Counter and alerts are inert while `email_to` is unset. A non-zero exit stops the systemd unit before
+`invoices process`.
 
 Counter is persisted in a JSON file (`settings.state.state_file`, default `state/sync_state.json`) so it survives across systemd restarts.
 

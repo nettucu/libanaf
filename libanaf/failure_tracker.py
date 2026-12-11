@@ -40,21 +40,20 @@ def _save(path: Path, state: SyncState) -> None:
         logger.warning(f"Could not write sync state file {path}: {exc}")
 
 
-def record_network_failure(state_file: Path, threshold: int) -> bool:
-    """Increment the consecutive network failure count.
+def record_network_failure(state_file: Path) -> int:
+    """Increment the consecutive Sync failure count.
 
     Args:
         state_file: Path to the JSON state file.
-        threshold: Number of consecutive failures after which True is returned.
 
     Returns:
-        bool: True when the failure count has reached (or exceeded) *threshold*.
+        int: The consecutive failure count after this failure.
     """
     state = _load(state_file)
     state.network_failures += 1
     _save(state_file, state)
-    logger.warning(f"Network failure #{state.network_failures} recorded (threshold: {threshold})")
-    return state.network_failures >= threshold
+    logger.warning(f"Sync failure #{state.network_failures} recorded")
+    return state.network_failures
 
 
 def record_success(state_file: Path) -> None:

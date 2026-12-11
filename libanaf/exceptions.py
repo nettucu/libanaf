@@ -34,3 +34,12 @@ class SpvSessionError(AuthorizationError):
     """
 
     pass
+
+
+class ConfigurationError(AnafException, ValueError):
+    """Raised when a run cannot start because a setting is missing or invalid (e.g. no CIF).
+
+    Subclasses ``ValueError`` so callers that caught the former ``ValueError`` keep working.
+    """
+
+    pass

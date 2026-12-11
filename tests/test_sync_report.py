@@ -1,0 +1,90 @@
+"""Tests for the Sync failure reporter: counter, alerts and exit code."""
+
+from pathlib import Path
+
+import pytest
+
+from libanaf.config import NotificationSettings
+from libanaf.exceptions import AnafRequestError, ConfigurationError, TokenExpiredError
+from libanaf.failure_tracker import SyncState, _load
+from libanaf.invoices.download import SyncOutcome
+from libanaf.sync_report import report_sync
+
+OK = SyncOutcome(listed=2, already_present=1, downloaded=[Path("a.zip")])
+PARTIAL = SyncOutcome(listed=2, already_present=0, downloaded=[Path("a.zip")], failed={"42": "HTTP 500"})
+
+
+@pytest.fixture
+def alerts(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    """Record (subject, body) of every email the reporter sends."""
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "libanaf.notifications.send_email",
+        lambda subject, body, settings: sent.append((subject, body)),
+    )
+    return sent
+
+
+def _settings(threshold: int = 2) -> NotificationSettings:
+    return NotificationSettings(email_to="ops@example.com", network_failure_threshold=threshold)
+
+
+def test_success_exits_0_and_resets_counter(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+    report_sync(AnafRequestError("down"), _settings(), state)
+
+    assert report_sync(OK, _settings(), state) == 0
+    assert _load(state) == SyncState()
+
+
+def test_partial_failure_exits_0_but_counts_as_sync_failure(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+
+    assert report_sync(PARTIAL, _settings(), state) == 0
+    assert _load(state).network_failures == 1
+
+
+def test_one_alert_at_threshold_with_real_count_and_failed_ids(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+
+    for _ in range(4):
+        report_sync(PARTIAL, _settings(threshold=2), state)
+
+    assert len(alerts) == 1
+    subject, body = alerts[0]
+    assert "2 consecutive" in subject
+    assert "42: HTTP 500" in body
+
+
+def test_whole_run_failure_exits_1_and_alert_carries_exception(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+
+    assert report_sync(AnafRequestError("ANAF down"), _settings(threshold=1), state) == 1
+    assert "ANAF down" in alerts[0][1]
+
+
+def test_token_expired_alerts_immediately_without_counter(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+
+    assert report_sync(TokenExpiredError("dead"), _settings(), state) == 1
+    assert len(alerts) == 1
+    assert "token expired" in alerts[0][0]
+    assert _load(state).network_failures == 0
+
+
+def test_configuration_error_exits_2_alerts_immediately_without_counter(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+
+    assert report_sync(ConfigurationError("no CIF"), _settings(), state) == 2
+    assert len(alerts) == 1
+    assert "no CIF" in alerts[0][1]
+    assert _load(state).network_failures == 0
+
+
+def test_without_email_to_no_state_and_no_alerts(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+
+    assert report_sync(AnafRequestError("down"), NotificationSettings(), state) == 1
+    assert report_sync(PARTIAL, NotificationSettings(), state) == 0
+    assert not state.exists()
+    assert alerts == []

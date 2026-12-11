@@ -12,124 +12,96 @@ import smtplib
 from datetime import datetime
 from email.message import EmailMessage
 
+from libanaf.config import NotificationSettings
+
 logger = logging.getLogger(__name__)
 
 _FROM_ADDR = "libanaf@localhost"
 
 
-def send_email(
-    subject: str,
-    body: str,
-    to: str,
-    smtp_host: str = "localhost",
-    smtp_port: int = 25,
-    smtp_user: str | None = None,
-    smtp_password: str | None = None,
-) -> None:
-    """Send a plain-text notification email via SMTP.
+def send_email(subject: str, body: str, settings: NotificationSettings) -> None:
+    """Send a plain-text notification email to ``settings.email_to`` via SMTP.
 
-    When *smtp_user* and *smtp_password* are both provided the connection is
+    When ``smtp_user`` and ``smtp_password`` are both set the connection is
     upgraded with STARTTLS before authentication (required for Gmail on port 587).
     Without credentials the message is sent over a plain unauthenticated
-    connection, suitable for a local relay on port 25.
+    connection, suitable for a local relay on port 25. Does nothing when
+    ``email_to`` is unset.
 
     Args:
         subject: Email subject line.
         body: Plain-text email body.
-        to: Recipient address.
-        smtp_host: SMTP server hostname. Defaults to ``"localhost"``.
-        smtp_port: SMTP server port. Defaults to 25.
-        smtp_user: SMTP login username; triggers STARTTLS when set.
-        smtp_password: SMTP login password.
+        settings: Recipient and SMTP connection settings.
     """
+    if not settings.email_to:
+        return
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = smtp_user if smtp_user else _FROM_ADDR
-    msg["To"] = to
+    msg["From"] = settings.smtp_user if settings.smtp_user else _FROM_ADDR
+    msg["To"] = settings.email_to
     msg.set_content(body)
 
     try:
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as smtp:
-            if smtp_user and smtp_password:
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
+            if settings.smtp_user and settings.smtp_password:
                 smtp.starttls()
-                smtp.login(smtp_user, smtp_password)
+                smtp.login(settings.smtp_user, settings.smtp_password)
             smtp.send_message(msg)
-        logger.info(f"Notification sent to {to}: {subject!r}")
+        logger.info(f"Notification sent to {settings.email_to}: {subject!r}")
     except Exception as exc:
-        logger.error(f"Failed to send notification email to {to}: {exc}")
+        logger.error(f"Failed to send notification email to {settings.email_to}: {exc}")
 
 
-def send_token_expired_alert(
-    to: str,
-    error: str,
-    smtp_host: str,
-    smtp_port: int,
-    smtp_user: str | None = None,
-    smtp_password: str | None = None,
-) -> None:
+def _now() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def send_token_expired_alert(settings: NotificationSettings, error: str) -> None:
     """Send an alert that the ANAF refresh token has expired.
 
     Args:
-        to: Recipient email address.
+        settings: Recipient and SMTP connection settings.
         error: String representation of the underlying OAuth2 error.
-        smtp_host: SMTP server hostname.
-        smtp_port: SMTP server port.
-        smtp_user: Optional SMTP login username.
-        smtp_password: Optional SMTP login password.
     """
     body = (
-        f"LibANAF sync failed at {datetime.now().isoformat(timespec='seconds')} because the ANAF\n"
+        f"LibANAF sync failed at {_now()} because the ANAF\n"
         "OAuth2 refresh token is no longer valid. A hard re-authorization is required.\n\n"
         f"Underlying error: {error}\n\n"
         "To fix this, run:\n\n"
         "    libanaf auth\n\n"
         "and follow the browser-based login flow.\n"
     )
-    send_email(
-        subject="[libanaf] ANAF token expired — manual re-auth required",
-        body=body,
-        to=to,
-        smtp_host=smtp_host,
-        smtp_port=smtp_port,
-        smtp_user=smtp_user,
-        smtp_password=smtp_password,
-    )
+    send_email("[libanaf] ANAF token expired — manual re-auth required", body, settings)
 
 
-def send_network_failure_alert(
-    to: str,
-    error: str,
-    failure_count: int,
-    smtp_host: str,
-    smtp_port: int,
-    smtp_user: str | None = None,
-    smtp_password: str | None = None,
-) -> None:
-    """Send an alert that repeated network failures have hit the configured threshold.
+def send_configuration_error_alert(settings: NotificationSettings, error: str) -> None:
+    """Send an alert that the sync cannot run because of a configuration error.
 
     Args:
-        to: Recipient email address.
-        error: String representation of the most recent error.
-        failure_count: Current consecutive failure count.
-        smtp_host: SMTP server hostname.
-        smtp_port: SMTP server port.
-        smtp_user: Optional SMTP login username.
-        smtp_password: Optional SMTP login password.
+        settings: Recipient and SMTP connection settings.
+        error: Description of the configuration problem.
     """
     body = (
-        f"LibANAF sync has failed {failure_count} consecutive time(s) as of\n"
-        f"{datetime.now().isoformat(timespec='seconds')}.\n\n"
-        f"Most recent error: {error}\n\n"
+        f"LibANAF sync failed at {_now()} because of a configuration error.\n\n"
+        f"Error: {error}\n\n"
+        "Fix the setting (see secrets/.env.example); every run fails until then.\n"
+    )
+    send_email("[libanaf] sync configuration error", body, settings)
+
+
+def send_network_failure_alert(settings: NotificationSettings, failure_count: int, details: str) -> None:
+    """Send an alert that consecutive Sync failures have reached the configured threshold.
+
+    Args:
+        settings: Recipient and SMTP connection settings.
+        failure_count: Current consecutive failure count.
+        details: The last run's failure: failed Message IDs with reasons, or the exception.
+    """
+    body = (
+        f"LibANAF sync has failed {failure_count} consecutive time(s) as of {_now()}.\n\n"
+        f"Last run:\n{details}\n\n"
         "This may indicate a network outage or ANAF API unavailability.\n"
         "No action is needed if ANAF is temporarily down; the next successful\n"
         "sync will automatically reset the failure counter.\n"
     )
-    send_email(
-        subject=f"[libanaf] {failure_count} consecutive sync failure(s) — network/API error",
-        body=body,
-        to=to,
-        smtp_host=smtp_host,
-        smtp_port=smtp_port,
-        smtp_user=smtp_user,
-        smtp_password=smtp_password,
-    )
+    send_email(f"[libanaf] {failure_count} consecutive sync failure(s) — network/API error", body, settings)
