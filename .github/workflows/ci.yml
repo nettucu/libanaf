@@ -35,4 +35,4 @@ jobs:
             exit 1
           fi
       - name: Test
-        run: uv run pytest tests/ -q -rs
+        run: uv run pytest tests/ -q -rs --cov

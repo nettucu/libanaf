@@ -25,7 +25,7 @@ uv run libanaf --help                                      # All commands; each 
 uv run ruff format .
 uv run ruff check . --fix
 uv run pyrefly check                                       # the only type checker (ADR 0001)
-uv run pytest tests/                                       # add -k <name> or ::test_name while iterating
+uv run pytest tests/                                       # add -k <name> or ::test_name while iterating; --cov for coverage
 git config core.hooksPath .githooks                        # Once per clone: pre-commit = gitleaks, ruff, pyrefly, tests
 ```
 

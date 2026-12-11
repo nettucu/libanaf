@@ -17,3 +17,8 @@ state/*
 !.claude/skills
 .agent/*
 !.agent/skills/
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
