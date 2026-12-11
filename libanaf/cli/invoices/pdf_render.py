@@ -11,8 +11,7 @@ from rich.console import Console
 
 from libanaf.config import Settings
 from libanaf.invoices.common import DateValidationError, ensure_date_range
-from libanaf.invoices.pdf_render import local_pdf_path, render_invoice_pdf
-from libanaf.invoices.query import collect_documents
+from libanaf.invoices.store import DownloadStore
 
 logger = logging.getLogger(__name__)
 
@@ -121,14 +120,8 @@ def render_pdf(
         copies,
     )
 
-    documents = collect_documents(
-        dlds_dir,
-        invoice_number=invoice_number,
-        supplier_name=supplier_name,
-        start_date=start,
-        end_date=end,
-        allow_unfiltered=False,
-    )
+    store = DownloadStore(dlds_dir)
+    documents = store.documents(invoice_number, supplier_name, start, end)
 
     if not documents:
         console.print("[yellow]No matching invoices or credit notes found.[/yellow]")
@@ -139,16 +132,13 @@ def render_pdf(
     ready_paths: list[Path] = []
 
     for doc in sorted(documents, key=lambda d: (d.issue_date, d.id)):
-        output_path = local_pdf_path(doc, dlds_dir)
-
-        if output_path.exists():
+        if store.local_pdf_path(doc).exists():
             skipped += 1
-            logger.debug("Skipping existing PDF: %s", output_path)
-            ready_paths.append(output_path)
+            ready_paths.append(store.local_pdf_path(doc))
             continue
 
         try:
-            render_invoice_pdf(doc, output_path)
+            output_path = store.local_pdf(doc)
             generated += 1
             console.print(f"[green]✓[/green] Generated: [cyan]{output_path.name}[/cyan]")
             ready_paths.append(output_path)

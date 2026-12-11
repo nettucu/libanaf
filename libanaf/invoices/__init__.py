@@ -4,7 +4,7 @@ from libanaf.invoices.client import EFacturaClient, EFacturaMessage
 from libanaf.invoices.download import download
 from libanaf.invoices.process import process_invoices
 from libanaf.invoices.product_summary import ProductSummaryRow, build_product_summary_rows, summarize_products
-from libanaf.invoices.query import collect_documents
+from libanaf.invoices.store import DownloadStore
 from libanaf.invoices.summary import SummaryRow, build_summary_rows, summarize_invoices
 
 __all__ = [
@@ -12,7 +12,7 @@ __all__ = [
     "EFacturaMessage",
     "download",
     "process_invoices",
-    "collect_documents",
+    "DownloadStore",
     "SummaryRow",
     "build_summary_rows",
     "summarize_invoices",

@@ -8,13 +8,14 @@ from libanaf.cli.invoices.show import _format_qty, get_supplier_str, show
 from libanaf.invoices.common import DateValidationError, format_money, format_percent
 
 
-@patch("libanaf.cli.invoices.show.collect_documents")
+@patch("libanaf.cli.invoices.show.DownloadStore")
 @patch("libanaf.cli.invoices.show.display_documents_pdf_style")
-def test_show_invoices(mock_display_docs, mock_collect_docs):
+def test_show_invoices(mock_display_docs, mock_store):
     """Test that show calls dependencies with correct arguments."""
     ctx = MagicMock()
     ctx.obj.storage.download_dir = "/tmp"
-    mock_collect_docs.return_value = [MagicMock()]
+    documents = mock_store.return_value.documents
+    documents.return_value = [MagicMock()]
 
     show(
         ctx,
@@ -24,8 +25,9 @@ def test_show_invoices(mock_display_docs, mock_collect_docs):
         end_date=datetime(2025, 1, 31),
     )
 
-    mock_collect_docs.assert_called_once()
-    mock_display_docs.assert_called_once_with(mock_collect_docs.return_value)
+    mock_store.assert_called_once_with("/tmp")
+    documents.assert_called_once_with("INV-001", "Supplier", datetime(2025, 1, 1).date(), datetime(2025, 1, 31).date())
+    mock_display_docs.assert_called_once_with(documents.return_value)
 
 
 def test_show_invoices_no_filters():

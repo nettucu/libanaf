@@ -28,12 +28,10 @@ from libanaf.ubl.cac import (
     Delivery,
     LegalMonetaryTotal,
     OrderReference,
-    Party,
     PaymentMeans,
     TaxTotal,
 )
 from libanaf.ubl.ubl_types import NSMAP
-from libanaf.utils import sanitize_file_name
 
 UBLDocT = TypeVar("UBLDocT", bound="UBLDocument")
 
@@ -84,34 +82,6 @@ class UBLDocument(BaseXmlModel):
     delivery: Optional[Delivery] = None
     tax_total: TaxTotal
     legal_monetary_total: LegalMonetaryTotal
-
-    def tofname(self) -> str:
-        """Build a human-friendly filename for this document.
-
-        The filename uses supplier name, issue date, document number, and
-        the payable amount, sanitized for filesystem safety.
-
-        Returns:
-            str: A sanitized filename stem including amount (no extension).
-
-        Raises:
-            ValueError: If the supplier name is missing.
-        """
-        supplier_party: Party = self.accounting_supplier_party.party
-        supplier_name = (
-            supplier_party.party_name.name
-            if supplier_party.party_name and supplier_party.party_name.name
-            else supplier_party.party_legal_entity.registration_name
-        )
-
-        if not supplier_name:
-            raise ValueError(f"Supplier name is missing for document ID: {self.id}")
-
-        no = self.id
-        dt = str(self.issue_date)
-        amt = f"{self.legal_monetary_total.payable_amount:.2f}"
-
-        return sanitize_file_name(supplier_name, dt, no, glue="_") + "_" + amt
 
     def has_attachment(self) -> bool:
         """Check whether the document has an embedded binary attachment.

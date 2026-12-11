@@ -69,7 +69,8 @@ git config core.hooksPath .githooks                        # Once per clone: pre
 
 ## Important locations
 
-- `logs/libanaf.log`: rotating log; invoice parse failures show up here as `get_pdf_path` errors.
+- `logs/libanaf.log`: rotating log; invoice parse failures show up here as `Invoice <xml>:` errors from `DownloadStore.new_anaf_pdf_path`
+  and `Skipping <xml>, parse error` from `DownloadStore.documents`.
 - `dlds/`: downloaded e-Factura ZIP/XML/PDF; `dlds/spv/`: SPV PDFs.
 - `docs/`: ANAF API PDFs, RO16931 UBL schemas (`ro16931-ubl-1.0.9.zip`), samples.
 - `.agent/skills/` (symlinked as `.claude/skills`): project skills.
