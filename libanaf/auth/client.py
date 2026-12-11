@@ -54,20 +54,18 @@ class AnafAuthClient:
 
         self._make_client()
 
-    def update_token(self, token, refresh_token) -> None:
-        """Persist refreshed tokens and rebuild the client.
+    async def update_token(self, token, refresh_token=None, access_token=None) -> None:
+        """Persist refreshed tokens.
 
-        Authlib invokes this callback when the access token is refreshed.
+        Authlib awaits this callback after refreshing the access token; the
+        OAuth client already holds the new token, so it is not rebuilt.
         """
         logger.debug(f"Token received for update: {token}")
-        logger.debug(f"Refresh token received for update: {refresh_token}")
 
         save_tokens(tokens=token)
 
         self.access_token = token["access_token"]
         self.refresh_token = token["refresh_token"]
-
-        self._make_client()
 
     def _make_client(self) -> None:
         """Create or refresh the underlying `AsyncOAuth2Client` instance."""

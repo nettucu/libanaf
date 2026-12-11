@@ -132,3 +132,38 @@ def test_get_access_token_raises_on_error(mock_get_auth_code):
 
     with pytest.raises(AuthorizationError, match="access_denied"):
         client.get_access_token()
+
+
+def test_expired_access_token_is_refreshed_and_saved(tmp_path, monkeypatch):
+    """An expired access token is refreshed, saved to the env file, and the request goes through (#7)."""
+    import asyncio
+    import time
+
+    import httpx
+    import jwt
+    from dotenv import dotenv_values
+
+    env_file = tmp_path / ".env"
+    monkeypatch.setenv("LIBANAF_ENV_FILE", str(env_file))
+    expired = jwt.encode({"exp": int(time.time()) - 10, "token_type": "Bearer"}, "k")
+    fresh = jwt.encode({"exp": int(time.time()) + 3600, "token_type": "Bearer"}, "k")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/token":
+            return httpx.Response(
+                200, json={"access_token": fresh, "refresh_token": "R2", "token_type": "Bearer", "expires_in": 3600}
+            )
+        assert request.headers["authorization"] == f"Bearer {fresh}"
+        return httpx.Response(200, json={"ok": True})
+
+    client = AnafAuthClient(
+        "id", "secret", "https://anaf.test/auth", "https://anaf.test/token", "https://localhost/cb", expired, "R1"
+    )
+    client.get_client()._transport = httpx.MockTransport(handler)
+
+    response = asyncio.run(client.get_client().get("https://anaf.test/list"))
+
+    assert response.status_code == 200
+    saved = dotenv_values(env_file)
+    assert saved["LIBANAF_CONNECTION__ACCESS_TOKEN"] == fresh
+    assert saved["LIBANAF_CONNECTION__REFRESH_TOKEN"] == "R2"
