@@ -107,3 +107,24 @@ def test_old_threshold_env_name_still_works(monkeypatch: pytest.MonkeyPatch) -> 
     settings = Settings(auth=AuthSettings(client_id="c", client_secret="s", redirect_uri="https://r.example"))
 
     assert settings.notification.sync_failure_threshold == 7
+
+
+def test_counter_already_past_threshold_alerts_once(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+    state.write_text('{"network_failures": 7}')
+
+    for _ in range(3):
+        report_sync(PARTIAL, _settings(threshold=5), state)
+
+    assert len(alerts) == 1
+    assert "8 consecutive" in alerts[0][0]
+
+
+def test_success_rearms_the_alert(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+
+    report_sync(PARTIAL, _settings(threshold=1), state)
+    report_sync(OK, _settings(threshold=1), state)
+    report_sync(PARTIAL, _settings(threshold=1), state)
+
+    assert len(alerts) == 2

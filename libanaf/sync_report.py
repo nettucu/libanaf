@@ -31,7 +31,7 @@ def report_sync(result: SyncOutcome | Exception, settings: NotificationSettings,
     - Configuration error: alert at once, counter untouched, exit 2.
     - Any other exception (network, ANAF, unexpected): count a Sync failure, exit 1.
 
-    A counted failure alerts once, on the run that reaches the threshold.
+    A counted failure alerts once per streak, on the first run at or past the threshold.
 
     Args:
         result: The run's ``SyncOutcome``, or the exception that ended it.
@@ -70,7 +70,7 @@ def report_sync(result: SyncOutcome | Exception, settings: NotificationSettings,
         exit_code = EXIT_FAILURE
 
     if tracking:
-        count = record_sync_failure(state_file)
-        if count == settings.sync_failure_threshold:
+        count, alert_due = record_sync_failure(state_file, settings.sync_failure_threshold)
+        if alert_due:
             notifications.send_sync_failure_alert(settings, count, details)
     return exit_code

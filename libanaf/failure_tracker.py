@@ -20,6 +20,7 @@ class SyncState:
     """Mutable state persisted between sync runs."""
 
     sync_failures: int = 0
+    alerted: bool = False  # the threshold alert for the current streak was sent
 
 
 def _load(path: Path) -> SyncState:
@@ -27,7 +28,10 @@ def _load(path: Path) -> SyncState:
         if path.exists():
             raw = json.loads(path.read_text())
             # "network_failures" is the key written before the rename to Sync failure.
-            return SyncState(sync_failures=int(raw.get("sync_failures", raw.get("network_failures", 0))))
+            return SyncState(
+                sync_failures=int(raw.get("sync_failures", raw.get("network_failures", 0))),
+                alerted=bool(raw.get("alerted", False)),
+            )
     except Exception as exc:
         logger.warning(f"Could not read sync state file {path}: {exc}")
     return SyncState()
@@ -41,20 +45,26 @@ def _save(path: Path, state: SyncState) -> None:
         logger.warning(f"Could not write sync state file {path}: {exc}")
 
 
-def record_sync_failure(state_file: Path) -> int:
-    """Increment the consecutive Sync failure count.
+def record_sync_failure(state_file: Path, threshold: int) -> tuple[int, bool]:
+    """Increment the consecutive Sync failure count and decide whether to alert.
+
+    The alert is due once per streak: on the first failure with the count at or past *threshold*,
+    which also covers a counter that was already past it (lowered threshold, older state file).
 
     Args:
         state_file: Path to the JSON state file.
+        threshold: Consecutive failures at which the alert is due.
 
     Returns:
-        int: The consecutive failure count after this failure.
+        tuple[int, bool]: The consecutive failure count after this failure, and whether to send the alert now.
     """
     state = _load(state_file)
     state.sync_failures += 1
+    alert_due = state.sync_failures >= threshold and not state.alerted
+    state.alerted = state.alerted or alert_due
     _save(state_file, state)
-    logger.warning(f"Sync failure #{state.sync_failures} recorded")
-    return state.sync_failures
+    logger.warning(f"Sync failure #{state.sync_failures} recorded (threshold: {threshold})")
+    return state.sync_failures, alert_due
 
 
 def record_success(state_file: Path) -> None:

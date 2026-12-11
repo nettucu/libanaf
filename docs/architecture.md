@@ -107,7 +107,7 @@ invoices download (CLI)
       → other exception: record_sync_failure(), exit 1
       → SyncOutcome with failed Messages: record_sync_failure(), exit 0
       → SyncOutcome without failures: record_success(), exit 0
-      → counted failure: send_sync_failure_alert() once, when count == threshold
+      → counted failure: send_sync_failure_alert() once per streak, first run with count >= threshold
 ```
 
 ---
@@ -180,8 +180,8 @@ Message ID → reason) or raises. `sync_report.report_sync()` takes either and d
 | `TokenExpiredError` | untouched | immediately | 1 |
 | `ConfigurationError` | untouched | immediately | 2 |
 
-The threshold alert fires once, on the run whose count equals `sync_failure_threshold` (default 5), and carries
-the real count. Counter and alerts are inert while `email_to` is unset. A non-zero exit stops the systemd unit before
+The threshold alert fires once per streak, on the first run whose count is at or past `sync_failure_threshold`
+(default 5), and carries the real count; the state file's `alerted` flag stops repeats until a success resets it. Counter and alerts are inert while `email_to` is unset. A non-zero exit stops the systemd unit before
 `invoices process`.
 
 Counter is persisted in a JSON file (`settings.state.state_file`, default `state/sync_state.json`) so it survives across systemd restarts.
