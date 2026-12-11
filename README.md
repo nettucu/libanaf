@@ -26,7 +26,7 @@ See also: [Architecture](docs/architecture.md) · [Glossary](GLOSSARY.md) · [Co
 - **Local PDF rendering** from UBL XML without an ANAF API call
 - **SPV client** (`libanaf spv ...`): inbox listing with authorized-CUI summary, incremental PDF download, document
   requests; certificate session imported from a browser (works with cloud certificates such as certSIGN vToken)
-- **Email alerts** on sync failure: immediate notification when the ANAF refresh token is expired (hard re-auth required); threshold-based notification (default: 5 consecutive runs) for network/API outages
+- **Email alerts** on sync failure: immediate notification when the ANAF refresh token is expired (hard re-auth required); threshold-based notification (default: 5 consecutive runs) for Sync failures (network/API outages, Messages that failed to download)
 
 ---
 

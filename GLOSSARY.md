@@ -94,8 +94,9 @@ _Romanian_: cerere / solicitare
 ### Monitoring
 
 **Sync failure**:
-A failed `invoices download` run. Consecutive network failures are counted; an email alert fires at a threshold, and
-a Token-expired failure alerts immediately.
+An `invoices download` run that did not get every listed Message: a whole-run failure (network, ANAF) or a partial
+one (some Messages failed). Consecutive Sync failures are counted and one email alert fires when the count reaches the
+threshold. Token-expired and configuration errors alert immediately and are not counted.
 
 ## Relationships
 

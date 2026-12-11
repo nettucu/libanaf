@@ -44,9 +44,9 @@ git config core.hooksPath .githooks                        # Once per clone: pre
 - `get_settings()` is cached; never call it during `ctx.resilient_parsing` (help / tab completion).
 - Invoice modules call `get_settings()`, never `get_config()`.
 - Library packages do not import `typer`; display belongs in `libanaf/cli/`. Exception still to clean up:
-  `invoices/download.py` and `invoices/process.py` print through a Rich console.
-- Notifications are inert until `LIBANAF_NOTIFICATION__EMAIL_TO` is set; every notification / failure-tracker call is
-  guarded by `if settings.notification.email_to`.
+  `invoices/process.py` prints through a Rich console (imported locally, so `import libanaf` works without `[cli]`).
+- Notifications are inert until `LIBANAF_NOTIFICATION__EMAIL_TO` is set; `libanaf/sync_report.py` is the only caller of
+  the failure tracker and the alerts, and holds the `email_to` guard.
 - `failure_tracker` never raises: I/O errors are logged as warnings so a broken state file cannot mask the original
   sync failure.
 - `TokenExpiredError` means the refresh token is dead: send the alert, do not retry.

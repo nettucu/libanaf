@@ -14,7 +14,7 @@ from httpx import HTTPStatusError, Response
 
 from libanaf.auth import AnafAuthClient
 from libanaf.config import get_settings
-from libanaf.exceptions import AnafRequestError, TokenExpiredError
+from libanaf.exceptions import AnafRequestError, ConfigurationError, TokenExpiredError
 from libanaf.invoices._retry import anaf_retrying
 from libanaf.types import Filter
 
@@ -39,14 +39,14 @@ async def fetch_invoice_list(
         dict: Parsed JSON response containing a ``"mesaje"`` list of message dicts.
 
     Raises:
-        ValueError: If no CIF is given and ``LIBANAF_STORAGE__DEFAULT_CIF`` is not set.
+        ConfigurationError: If no CIF is given and ``LIBANAF_STORAGE__DEFAULT_CIF`` is not set.
         AnafRequestError: On HTTP errors, timeouts, network errors, or when the
             API returns an ``"eroare"`` field in the response body.
     """
     settings = get_settings()
     cif = cif or settings.storage.default_cif
     if cif is None:
-        raise ValueError("No CIF given and LIBANAF_STORAGE__DEFAULT_CIF is not set.")
+        raise ConfigurationError("No CIF given and LIBANAF_STORAGE__DEFAULT_CIF is not set.")
 
     base_url: str = settings.efactura.message_list_url
 
