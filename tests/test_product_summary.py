@@ -9,24 +9,17 @@ from rich.console import Console
 from libanaf.cli.invoices.product_summary import render_product_summary
 from libanaf.invoices.product_summary import (
     build_product_summary_rows,
-    collect_documents,
     summarize_products,
 )
+from libanaf.invoices.store import DownloadStore
 from libanaf.ubl.ubl_document import parse_ubl_document, parse_ubl_document_from_string
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 
 
-def test_collect_documents_without_filters() -> None:
-    documents = collect_documents(
-        FIXTURES,
-        invoice_number=None,
-        supplier_name=None,
-        start_date=None,
-        end_date=None,
-        allow_unfiltered=True,
-    )
+def test_store_documents_without_filters() -> None:
+    documents = DownloadStore(FIXTURES).documents()
 
     ids = {doc.id for doc in documents}
     assert "INV-0003" in ids

@@ -2,7 +2,6 @@
 
 import logging
 from datetime import date, datetime
-from pathlib import Path
 from typing import Annotated, cast
 
 import typer
@@ -16,7 +15,7 @@ from rich.text import Text
 
 from libanaf.config import Settings
 from libanaf.invoices.common import DateValidationError, ensure_date_range, format_money, format_percent
-from libanaf.invoices.query import collect_documents
+from libanaf.invoices.store import DownloadStore
 from libanaf.ubl.cac import CreditNoteLine, InvoiceLine, Party
 from libanaf.ubl.credit_note import CreditNote
 from libanaf.ubl.invoice import Invoice
@@ -62,23 +61,14 @@ def show(
         raise typer.Exit(code=1)
 
     settings: Settings = ctx.obj
-    search_dir = Path(settings.storage.download_dir).resolve()
-    logger.debug(f"show collect_documents: dir={search_dir}")
-
-    documents = collect_documents(
-        search_dir,
-        invoice_number=invoice_number,
-        supplier_name=supplier_name,
-        start_date=start,
-        end_date=end,
-        allow_unfiltered=False,
-    )
+    logger.debug(f"show documents: dir={settings.storage.download_dir}")
+    documents = DownloadStore(settings.storage.download_dir).documents(invoice_number, supplier_name, start, end)
 
     if not documents:
         console.print("[yellow]No matching invoices or credit notes found.[/yellow]")
         return
 
-    logger.debug(f"show collect_documents: parsed {len(documents)} documents")
+    logger.debug(f"show documents: parsed {len(documents)} documents")
     display_documents_pdf_style(documents)
 
 

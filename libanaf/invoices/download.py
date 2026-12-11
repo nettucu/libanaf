@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -8,8 +7,8 @@ from pathlib import Path
 from libanaf.auth.tokens import TokenStore
 from libanaf.config import AuthSettings, EfacturaSettings, RetrySettings, StorageSettings
 from libanaf.exceptions import AnafRequestError, ConfigurationError
-from libanaf.invoices._utils import is_invoice_downloaded
 from libanaf.invoices.client import EFacturaClient
+from libanaf.invoices.store import DownloadStore
 from libanaf.types import Filter
 
 ProgressCallback = Callable[[int, int], None]
@@ -36,35 +35,10 @@ class SyncOutcome:
     failed: dict[str, str] = field(default_factory=dict)
 
 
-def _save_zip(content: bytes, file_path: Path) -> Path:
-    """Write a ZIP, leaving no partial file behind on failure.
-
-    Args:
-        content: The ZIP bytes.
-        file_path: Where the ZIP goes.
-
-    Returns:
-        Path: ``file_path``.
-
-    Raises:
-        OSError: If the ZIP cannot be written.
-    """
-    # Write then rename: a half-written ZIP would make the next run think the Message is downloaded.
-    part_path = file_path.with_name(f"{file_path.name}.part")
-    try:
-        part_path.write_bytes(content)
-        part_path.replace(file_path)
-    except OSError:
-        with contextlib.suppress(OSError):
-            part_path.unlink(missing_ok=True)
-        raise
-    return file_path
-
-
 async def _download_messages(
     client: EFacturaClient,
     message_ids: Sequence[str],
-    download_dir: Path,
+    store: DownloadStore,
     outcome: SyncOutcome,
     on_progress: ProgressCallback | None,
 ) -> None:
@@ -75,7 +49,7 @@ async def _download_messages(
     Args:
         client: The run's e-Factura client.
         message_ids: Message IDs to download.
-        download_dir: Destination directory for the ZIP files.
+        store: Where the ZIPs go.
         outcome: Collects downloaded paths and failure reasons.
         on_progress: Optional ``(done, total)`` callback after each attempt.
 
@@ -92,7 +66,7 @@ async def _download_messages(
             async with semaphore:
                 await asyncio.sleep(0.1)
                 content = await client.download_zip(message_id)
-            outcome.downloaded.append(_save_zip(content, download_dir / f"{message_id}.zip"))
+            outcome.downloaded.append(store.save_zip(message_id, content))
         except (AnafRequestError, OSError) as e:
             logger.error(f"Message {message_id}: {e}")
             outcome.failed[message_id] = str(e)
@@ -104,7 +78,7 @@ async def _download_messages(
 
 async def _download(
     client: EFacturaClient,
-    download_dir: Path,
+    store: DownloadStore,
     days: int,
     cif: int,
     filter: Filter | None,
@@ -112,14 +86,14 @@ async def _download(
 ) -> SyncOutcome:
     """List Messages, then download the missing ones; see ``download()`` for the arguments and errors."""
     messages = await client.list_messages(days, cif, filter)
-    missing = [message.id for message in messages if not is_invoice_downloaded(message, download_dir)]
+    missing = [message.id for message in messages if not store.has_zip(message.id)]
     outcome = SyncOutcome(listed=len(messages), already_present=len(messages) - len(missing))
     if not missing:
-        logger.info(f"All {len(messages)} listed message(s) already present in {download_dir}")
+        logger.info(f"All {len(messages)} listed message(s) already present in {store.root}")
         return outcome
 
     logger.info(f"Downloading {len(missing)} invoices...")
-    await _download_messages(client, missing, download_dir, outcome, on_progress)
+    await _download_messages(client, missing, store, outcome, on_progress)
     logger.info(f"Downloaded {len(outcome.downloaded)} of {len(missing)} missing invoices")
     return outcome
 
@@ -168,6 +142,6 @@ def download(
 
     async def run() -> SyncOutcome:
         async with EFacturaClient(auth, efactura, retry, token_store) as client:
-            return await _download(client, download_dir, days, cif, filter, on_progress)
+            return await _download(client, DownloadStore(download_dir), days, cif, filter, on_progress)
 
     return asyncio.run(run())

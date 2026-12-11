@@ -17,7 +17,8 @@ from libanaf.auth import MemoryTokenStore
 from libanaf.config import AuthSettings, EfacturaSettings, RetrySettings
 from libanaf.exceptions import TokenExpiredError
 from libanaf.invoices.client import EFacturaClient
-from libanaf.invoices.process import ProcessOutcome, get_pdf_path, process_invoices
+from libanaf.invoices.process import ProcessOutcome, process_invoices
+from libanaf.invoices.store import DownloadStore
 
 # The package re-exports the function under the module's name, so fetch the module itself.
 process_module = importlib.import_module("libanaf.invoices.process")
@@ -74,12 +75,12 @@ def test_outcome_counts_converted_already_converted_and_failed(tmp_path: Path, a
     (tmp_path / "bad.zip").write_bytes(b"not a zip")
     done = tmp_path / "3_3.xml"
     done.write_bytes(FIXTURE_XML)
-    get_pdf_path(done).write_bytes(PDF)
+    DownloadStore(tmp_path).new_anaf_pdf_path(done).write_bytes(PDF)
     progress: list[tuple[int, int]] = []
 
     outcome = _process(tmp_path, _token(3600), on_progress=lambda d, t: progress.append((d, t)))
 
-    converted = get_pdf_path(tmp_path / "1_1.xml")
+    converted = DownloadStore(tmp_path).new_anaf_pdf_path(tmp_path / "1_1.xml")
     assert outcome.converted == [converted]
     assert converted.read_bytes() == PDF
     assert outcome.already_converted == 1

@@ -19,7 +19,7 @@ from libanaf.invoices.common import (
     ensure_date_range,
     extract_supplier_name,
 )
-from libanaf.invoices.query import collect_documents
+from libanaf.invoices.store import DownloadStore
 from libanaf.ubl.cac import CreditNoteLine, InvoiceLine
 from libanaf.ubl.credit_note import CreditNote
 from libanaf.ubl.invoice import Invoice
@@ -87,23 +87,14 @@ def summarize_products(
     """
     start, end = ensure_date_range(start_date, end_date)
 
-    download_dir = download_dir
     logger.debug(
-        f"product-summary: collect_documents: dir {download_dir} "
+        f"product-summary: documents: dir {download_dir} "
         f"invoice_number={invoice_number} supplier_name={supplier_name} start={start} end={end}"
     )
 
-    search_dir = download_dir.resolve()
-    documents = collect_documents(
-        search_dir,
-        invoice_number=invoice_number,
-        supplier_name=supplier_name,
-        start_date=start,
-        end_date=end,
-        allow_unfiltered=True,
-    )
+    documents = DownloadStore(download_dir).documents(invoice_number, supplier_name, start, end)
 
-    logger.debug(f"product-summary collect_documents: parsed {len(documents)} documents")
+    logger.debug(f"product-summary documents: parsed {len(documents)} documents")
     return build_product_summary_rows(documents)
 
 

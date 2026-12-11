@@ -43,7 +43,7 @@ libanaf/
 │   ├── client.py            # EFacturaClient (list_messages, download_zip, xml2pdf, token refresh), EFacturaMessage
 │   ├── download.py          # download() → SyncOutcome; fetches ZIPs, skips already-downloaded IDs
 │   ├── process.py           # process_invoices() → ProcessOutcome; unzip, extract XML, call ANAF xml2pdf API
-│   ├── query.py             # collect_documents() — parallel XML parsing (ThreadPoolExecutor, 8 threads)
+│   ├── store.py             # DownloadStore: the dlds/ layout (ZIPs, extract, ANAF and local PDFs, documents())
 │   ├── summary.py           # SummaryRow, build_summary_rows(), summarize_invoices()
 │   ├── product_summary.py   # ProductSummaryRow, build_product_summary_rows(), summarize_products()
 │   ├── common.py            # Shared helpers: ensure_date_range(), DateValidationError
@@ -83,8 +83,8 @@ libanaf invoices download
 ### Invoice processing
 ```
 libanaf invoices process
-  → scans dlds/ for *.zip files not yet unzipped
-  → extracts XML from each ZIP
+  → DownloadStore.extract(): unzips members not yet extracted (skips semnatura*)
+  → DownloadStore.xmls_without_anaf_pdf(): by file name, no XML parsing
   → calls ANAF xml2pdf endpoint → saves PDF alongside XML (written as .pdf.part, then renamed)
   → process_invoices() returns ProcessOutcome (converted, already_converted, failed ZIP/XML → reason)
     or raises TokenExpiredError / TokenStoreError
@@ -98,12 +98,17 @@ once, as for download.
 
 ### Local querying (show / summary / prod-summary / render-pdf)
 ```
-collect_documents(dlds/)
+DownloadStore(dlds/).documents(invoice_number, supplier_name, start_date, end_date)
   → globs *.xml
-  → parse_ubl_document() in parallel (8 threads)
+  → parse_ubl_document() in parallel (8 threads), no cache (~1 s for 1300 XMLs)
   → filters: invoice_number, supplier_name, date range
   → returns list[Invoice | CreditNote]
+DownloadStore.local_pdf(doc) → the stored {document_stem}_local.pdf, rendered first if missing
 ```
+
+`libanaf/invoices/store.py` is the only module that knows the `dlds/` file names; its docstring lists the layout.
+ZIPs are `{message_id}.zip`; the older `{id_solicitare}.zip` / `efactura_{id_solicitare}.zip` names survive only in
+the archived `dlds/2023/` and `dlds/2024/` folders, which nothing reads.
 
 ### Sync failure notification
 ```

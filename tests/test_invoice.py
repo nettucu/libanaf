@@ -7,6 +7,7 @@ from typing import cast
 
 import pytest
 
+from libanaf.invoices.store import document_stem
 from libanaf.ubl.invoice import Invoice
 from libanaf.ubl.ubl_document import UBLDocument, parse_ubl_document
 
@@ -67,6 +68,6 @@ def test_all_ubl_documents(xml_path: Path, parsed_documents: Mapping[Path, UBLDo
     if ubl_document.tax_total.currency_id is not None:
         assert ubl_document.tax_total.currency_id == ubl_document.document_currency_code
 
-    generated_name = ubl_document.tofname()
+    generated_name = document_stem(ubl_document)
     assert str(ubl_document.issue_date) in generated_name
     assert f"{ubl_document.legal_monetary_total.payable_amount:.2f}" in generated_name

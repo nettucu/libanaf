@@ -7,9 +7,9 @@ import pytest
 from rich.console import Console
 
 from libanaf.cli.invoices.summary import render_summary
+from libanaf.invoices.store import DownloadStore
 from libanaf.invoices.summary import (
     build_summary_rows,
-    collect_documents,
     summarize_invoices,
 )
 
@@ -17,27 +17,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 
 
-def test_collect_documents_filters_by_supplier() -> None:
-    docs = collect_documents(
-        FIXTURES,
-        invoice_number=None,
-        supplier_name="FURNIZOR A SRL",
-        start_date=None,
-        end_date=None,
-    )
+def test_store_documents_filters_by_supplier() -> None:
+    docs = DownloadStore(FIXTURES).documents(supplier_name="FURNIZOR A SRL")
 
     doc_ids = sorted(doc.id for doc in docs)
     assert doc_ids == ["INV-0001", "INV-0006"]
 
 
 def test_build_summary_rows_orders_and_signs() -> None:
-    docs = collect_documents(
-        FIXTURES,
-        invoice_number=None,
-        supplier_name="FURNIZOR A SRL",
-        start_date=None,
-        end_date=None,
-    )
+    docs = DownloadStore(FIXTURES).documents(supplier_name="FURNIZOR A SRL")
 
     rows = build_summary_rows(docs)
     assert [row.document_number for row in rows] == [
