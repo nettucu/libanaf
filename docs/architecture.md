@@ -42,7 +42,7 @@ libanaf/
 │   ├── __init__.py          # Public API via __all__
 │   ├── client.py            # EFacturaClient (list_messages, download_zip, xml2pdf, token refresh), EFacturaMessage
 │   ├── download.py          # download() → SyncOutcome; fetches ZIPs, skips already-downloaded IDs
-│   ├── process.py           # process_invoices() — unzip, extract XML, call ANAF xml2pdf API
+│   ├── process.py           # process_invoices() → ProcessOutcome; unzip, extract XML, call ANAF xml2pdf API
 │   ├── query.py             # collect_documents() — parallel XML parsing (ThreadPoolExecutor, 8 threads)
 │   ├── summary.py           # SummaryRow, build_summary_rows(), summarize_invoices()
 │   ├── product_summary.py   # ProductSummaryRow, build_product_summary_rows(), summarize_products()
@@ -85,8 +85,16 @@ libanaf invoices download
 libanaf invoices process
   → scans dlds/ for *.zip files not yet unzipped
   → extracts XML from each ZIP
-  → calls ANAF xml2pdf endpoint → saves PDF alongside XML
+  → calls ANAF xml2pdf endpoint → saves PDF alongside XML (written as .pdf.part, then renamed)
+  → process_invoices() returns ProcessOutcome (converted, already_converted, failed ZIP/XML → reason)
+    or raises TokenExpiredError / TokenStoreError
+  → sync_report.report_process() chooses the exit code
 ```
+
+`report_process()` does not touch the Sync failure counter (systemd runs `process` only after a `download` that
+exited 0, and the next run retries every XML still without a PDF). Exit 0 when every XML has its PDF; 1 when a ZIP
+or XML failed or the run failed; 2 on a configuration error. `TokenExpiredError` and `ConfigurationError` alert at
+once, as for download.
 
 ### Local querying (show / summary / prod-summary / render-pdf)
 ```

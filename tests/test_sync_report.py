@@ -8,7 +8,8 @@ from libanaf.config import NotificationSettings
 from libanaf.exceptions import AnafRequestError, ConfigurationError, TokenExpiredError
 from libanaf.failure_tracker import SyncState, _load
 from libanaf.invoices.download import SyncOutcome
-from libanaf.sync_report import report_sync
+from libanaf.invoices.process import ProcessOutcome
+from libanaf.sync_report import report_process, report_sync
 
 OK = SyncOutcome(listed=2, already_present=1, downloaded=[Path("a.zip")])
 PARTIAL = SyncOutcome(listed=2, already_present=0, downloaded=[Path("a.zip")], failed={"42": "HTTP 500"})
@@ -128,3 +129,23 @@ def test_success_rearms_the_alert(tmp_path: Path, alerts: list) -> None:
     report_sync(PARTIAL, _settings(threshold=1), state)
 
     assert len(alerts) == 2
+
+
+@pytest.mark.parametrize(
+    ("result", "exit_code", "alert_count"),
+    [
+        (ProcessOutcome(converted=[Path("a.pdf")], already_converted=3), 0, 0),
+        (ProcessOutcome(failed={Path("a.xml"): "HTTP 500"}), 1, 0),
+        (AnafRequestError("down"), 1, 0),
+        (TokenExpiredError("dead"), 1, 1),
+        (ConfigurationError("no CIF"), 2, 1),
+    ],
+)
+def test_report_process_exit_codes_and_alerts(
+    tmp_path: Path, alerts: list, result: ProcessOutcome | Exception, exit_code: int, alert_count: int
+) -> None:
+    state = tmp_path / "state.json"
+
+    assert report_process(result, _settings()) == exit_code
+    assert len(alerts) == alert_count
+    assert not state.exists()
