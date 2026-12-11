@@ -53,6 +53,7 @@ def send_email(subject: str, body: str, settings: NotificationSettings) -> None:
 
 
 def _now() -> str:
+    """Return the current local time as an ISO 8601 string, to the second."""
     return datetime.now().isoformat(timespec="seconds")
 
 

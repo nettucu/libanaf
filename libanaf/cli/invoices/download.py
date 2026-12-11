@@ -18,7 +18,11 @@ console = Console()
 
 
 def _print_result(result: SyncOutcome | Exception) -> None:
-    """Render the run's outcome or the exception that ended it."""
+    """Render the run's outcome or the exception that ended it.
+
+    Args:
+        result: The ``SyncOutcome`` of the run, or the exception ``download()`` raised.
+    """
     if isinstance(result, TokenExpiredError):
         console.print("❌ [bold red]ANAF token expired:[/bold red] run 'libanaf auth' to re-authorize.")
     elif isinstance(result, ConfigurationError):

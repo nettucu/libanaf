@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -113,7 +113,7 @@ async def download_invoice(
 
 
 async def _download_messages(
-    invoice_ids: list[str], download_dir: Path, outcome: SyncOutcome, on_progress: ProgressCallback | None
+    invoice_ids: Sequence[str], download_dir: Path, outcome: SyncOutcome, on_progress: ProgressCallback | None
 ) -> None:
     """Download Messages concurrently (at most 5 at a time), recording each result in ``outcome``.
 
@@ -144,7 +144,8 @@ async def _download_messages(
         key_file=settings.connection.tls_key_file,
     )
 
-    async def one(client: AsyncClient, invoice_id: str) -> None:
+    async def download_and_record(client: AsyncClient, invoice_id: str) -> None:
+        """Download one Message, recording the ZIP or the failure reason in ``outcome``."""
         try:
             outcome.downloaded.append(await download_invoice(client, invoice_id, download_dir, semaphore))
         except AnafRequestError as e:
@@ -154,12 +155,13 @@ async def _download_messages(
             on_progress(len(outcome.downloaded) + len(outcome.failed), total)
 
     async with auth_client.get_client() as client:
-        await asyncio.gather(*(one(client, invoice_id) for invoice_id in invoice_ids))
+        await asyncio.gather(*(download_and_record(client, invoice_id) for invoice_id in invoice_ids))
 
 
 async def _download(
     days: int | None, cif: int | None, filter: Filter | None, on_progress: ProgressCallback | None
 ) -> SyncOutcome:
+    """List Messages, then download the missing ones; see ``download()`` for the arguments and errors."""
     download_dir = get_settings().storage.download_dir
     download_dir.mkdir(parents=True, exist_ok=True)
 

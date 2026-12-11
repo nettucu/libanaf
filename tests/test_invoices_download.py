@@ -5,14 +5,17 @@
 """
 
 import importlib
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import httpx
 import pytest
+from authlib.oauth2.rfc6749.errors import OAuth2Error
 
 from libanaf.config import AuthSettings, RetrySettings, Settings, StorageSettings
-from libanaf.exceptions import AnafRequestError
+from libanaf.exceptions import AnafRequestError, TokenExpiredError
 from libanaf.invoices.download import SyncOutcome, download
 
 # The package re-exports the function under the module's name, so fetch the module itself.
@@ -87,3 +90,31 @@ def test_listing_failure_raises(setup, monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(AnafRequestError, match="503"):
         download()
+
+
+def test_token_refresh_failure_during_downloads_raises(setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, listed = setup
+    listed.append(_message("ok"))
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise OAuth2Error("invalid_grant")
+
+    auth_client = MagicMock()
+    auth_client.get_client.side_effect = lambda: httpx.AsyncClient(transport=httpx.MockTransport(refused))
+    monkeypatch.setattr(download_module, "AnafAuthClient", lambda **_: auth_client)
+
+    with pytest.raises(TokenExpiredError):
+        download()
+
+
+def test_import_libanaf_works_without_cli_extra() -> None:
+    blocker = (
+        "import sys\n"
+        "class Block:\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        "        if name.split('.')[0] in ('rich', 'typer'):\n"
+        "            raise ImportError(name)\n"
+        "sys.meta_path.insert(0, Block())\n"
+        "import libanaf, libanaf.sync_report\n"
+    )
+    subprocess.run([sys.executable, "-c", blocker], check=True)
