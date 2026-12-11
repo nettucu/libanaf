@@ -83,6 +83,10 @@ def invoices_download(
                 filter,
                 lambda done, total: progress.update(task, completed=done, total=total),
                 token_store=EnvFileTokenStore(env_file()),
+                storage=settings.storage,
+                auth=settings.auth,
+                efactura=settings.efactura,
+                retry=settings.retry,
             )
         except Exception as e:
             result = e

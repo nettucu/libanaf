@@ -9,7 +9,7 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from libanaf.config import get_settings
+from libanaf.config import Settings
 from libanaf.invoices.common import DateValidationError, ensure_date_range
 from libanaf.invoices.pdf_render import local_pdf_path, render_invoice_pdf
 from libanaf.invoices.query import collect_documents
@@ -66,6 +66,7 @@ def _print_pdf(path: Path, printer: str | None, copies: int, console: Console) -
 
 
 def render_pdf(
+    ctx: typer.Context,
     invoice_number: Annotated[str | None, typer.Option("--invoice-number", "-i", help="Invoice Number")] = None,
     supplier_name: Annotated[str | None, typer.Option("--supplier-name", "-s", help="Supplier Name")] = None,
     start_date: Annotated[datetime | None, typer.Option("--start-date", "-sd", help="Start Date")] = None,
@@ -104,7 +105,7 @@ def render_pdf(
             console.print("❌ [bold red]Error: invalid date range.[/bold red]")
         raise typer.Exit(code=1)
 
-    settings = get_settings()
+    settings: Settings = ctx.obj
     dlds_dir = Path(settings.storage.download_dir).resolve()
 
     logger.info(

@@ -10,15 +10,14 @@ from libanaf.invoices.common import DateValidationError, format_money, format_pe
 
 @patch("libanaf.cli.invoices.show.collect_documents")
 @patch("libanaf.cli.invoices.show.display_documents_pdf_style")
-@patch("libanaf.cli.invoices.show.get_settings")
-def test_show_invoices(mock_get_settings, mock_display_docs, mock_collect_docs):
+def test_show_invoices(mock_display_docs, mock_collect_docs):
     """Test that show calls dependencies with correct arguments."""
-    mock_settings = MagicMock()
-    mock_settings.storage.download_dir = "/tmp"
-    mock_get_settings.return_value = mock_settings
+    ctx = MagicMock()
+    ctx.obj.storage.download_dir = "/tmp"
     mock_collect_docs.return_value = [MagicMock()]
 
     show(
+        ctx,
         invoice_number="INV-001",
         supplier_name="Supplier",
         start_date=datetime(2025, 1, 1),
@@ -32,7 +31,7 @@ def test_show_invoices(mock_get_settings, mock_display_docs, mock_collect_docs):
 def test_show_invoices_no_filters():
     """Test that show exits if no filters are provided."""
     with pytest.raises(typer.Exit):
-        show(None, None, None, None)
+        show(MagicMock(), None, None, None, None)
 
 
 @patch("libanaf.cli.invoices.show.ensure_date_range")
@@ -40,7 +39,7 @@ def test_show_invoices_date_validation_error(mock_ensure_date_range):
     """Test that show handles DateValidationError."""
     mock_ensure_date_range.side_effect = DateValidationError("both_required")
     with pytest.raises(typer.Exit):
-        show(None, None, datetime(2025, 1, 1), None)
+        show(MagicMock(), None, None, datetime(2025, 1, 1), None)
 
 
 def test_format_money():

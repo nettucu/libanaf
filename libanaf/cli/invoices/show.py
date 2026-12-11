@@ -14,7 +14,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from libanaf.config import get_settings
+from libanaf.config import Settings
 from libanaf.invoices.common import DateValidationError, ensure_date_range, format_money, format_percent
 from libanaf.invoices.query import collect_documents
 from libanaf.ubl.cac import CreditNoteLine, InvoiceLine, Party
@@ -26,6 +26,7 @@ console = Console()
 
 
 def show(
+    ctx: typer.Context,
     invoice_number: Annotated[str | None, typer.Option("--invoice-number", "-i", help="Invoice Number")] = None,
     supplier_name: Annotated[str | None, typer.Option("--supplier-name", "-s", help="Supplier Name")] = None,
     start_date: Annotated[datetime | None, typer.Option("--start-date", "-sd", help="Start Date")] = None,
@@ -60,7 +61,7 @@ def show(
             console.print("❌ [bold red]Error: invalid date range.[/bold red]")
         raise typer.Exit(code=1)
 
-    settings = get_settings()
+    settings: Settings = ctx.obj
     search_dir = Path(settings.storage.download_dir).resolve()
     logger.debug(f"show collect_documents: dir={search_dir}")
 

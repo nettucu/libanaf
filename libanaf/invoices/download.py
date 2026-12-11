@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from libanaf.auth.tokens import TokenStore
-from libanaf.config import get_settings
+from libanaf.config import AuthSettings, EfacturaSettings, RetrySettings, StorageSettings
 from libanaf.exceptions import AnafRequestError, ConfigurationError
 from libanaf.invoices._utils import is_invoice_downloaded
 from libanaf.invoices.client import EFacturaClient
@@ -131,6 +131,10 @@ def download(
     on_progress: ProgressCallback | None = None,
     *,
     token_store: TokenStore,
+    storage: StorageSettings,
+    auth: AuthSettings,
+    efactura: EfacturaSettings,
+    retry: RetrySettings,
 ) -> SyncOutcome:
     """List recent Messages and download the ones not yet on disk.
 
@@ -138,10 +142,14 @@ def download(
 
     Args:
         days: Number of past days to query for messages. Defaults to 60.
-        cif: Company CIF used for filtering. Defaults to ``settings.storage.default_cif``.
+        cif: Company CIF used for filtering. Defaults to ``storage.default_cif``.
         filter: Message filter applied to the list (see ``Filter``).
         on_progress: Optional ``(done, total)`` callback after each Message download attempt.
         token_store: Holds the OAuth token; a refreshed token is saved there.
+        storage: Download directory and default CIF.
+        auth: OAuth client settings, for the token refresh.
+        efactura: e-Factura endpoint URLs.
+        retry: Retry policy for the ANAF calls.
 
     Returns:
         SyncOutcome: Counts of listed and already present Messages, the ZIPs written and the per-Message failures.
@@ -152,15 +160,14 @@ def download(
         TokenExpiredError: If the OAuth2 token cannot be refreshed.
         TokenStoreError: If a refreshed token cannot be saved.
     """
-    settings = get_settings()  # moves to the caller in #8
-    cif = cif or settings.storage.default_cif
+    cif = cif or storage.default_cif
     if cif is None:
         raise ConfigurationError("No CIF given and LIBANAF_STORAGE__DEFAULT_CIF is not set.")
-    download_dir = settings.storage.download_dir
+    download_dir = storage.download_dir
     download_dir.mkdir(parents=True, exist_ok=True)
 
     async def run() -> SyncOutcome:
-        async with EFacturaClient(settings.auth, settings.efactura, settings.retry, token_store) as client:
+        async with EFacturaClient(auth, efactura, retry, token_store) as client:
             return await _download(client, download_dir, days, cif, filter, on_progress)
 
     return asyncio.run(run())

@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from libanaf.config import Settings, get_settings
 from libanaf.invoices.common import (
     ensure_date_range,
     extract_supplier_name,
@@ -43,7 +42,7 @@ def summarize_invoices(
     start_date: date | datetime | None,
     end_date: date | datetime | None,
     *,
-    settings: Settings | None = None,
+    download_dir: Path,
 ) -> list[SummaryRow]:
     """Collect and summarize matching invoices/credit notes from local storage.
 
@@ -52,7 +51,7 @@ def summarize_invoices(
         supplier_name: Partial or full supplier name to filter by.
         start_date: Inclusive start date when combined with ``end_date``.
         end_date: Inclusive end date when combined with ``start_date``.
-        settings: Optional settings override; uses cached settings if not provided.
+        download_dir: Directory holding the downloaded invoice XML files.
 
     Returns:
         list[SummaryRow]: Sorted summary rows for matching documents (may be empty).
@@ -62,11 +61,10 @@ def summarize_invoices(
     """
     start, end = ensure_date_range(start_date, end_date)
 
-    app_settings = settings or get_settings()
-    dlds_dir = app_settings.storage.download_dir
-    logger.debug("summary: using download dir %s", dlds_dir)
+    download_dir = download_dir
+    logger.debug("summary: using download dir %s", download_dir)
 
-    search_dir = Path(dlds_dir).resolve()
+    search_dir = download_dir.resolve()
     logger.debug(
         "summary collect_documents: dir=%s invoice_number=%s supplier_name=%s start_date=%s end_date=%s",
         search_dir,
