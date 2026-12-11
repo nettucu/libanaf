@@ -1,7 +1,7 @@
-"""Turn the result of an ``invoices download`` run into Sync failure bookkeeping and an exit code.
+"""Turn the result of an ``invoices download`` or ``invoices process`` run into alerts and an exit code.
 
-The one place that owns the Sync failure counter and the alerts, so ``download()`` stays free of monitoring.
-Counter and alerts stay inert until ``LIBANAF_NOTIFICATION__EMAIL_TO`` is set.
+The one place that owns the Sync failure counter and the alerts, so ``download()`` and ``process_invoices()`` stay
+free of monitoring. Counter and alerts stay inert until ``LIBANAF_NOTIFICATION__EMAIL_TO`` is set.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from libanaf.config import NotificationSettings
 from libanaf.exceptions import ConfigurationError, TokenExpiredError
 from libanaf.failure_tracker import record_success, record_sync_failure
 from libanaf.invoices.download import SyncOutcome
+from libanaf.invoices.process import ProcessOutcome
 
 logger = logging.getLogger(__name__)
 
@@ -43,17 +44,9 @@ def report_sync(result: SyncOutcome | Exception, settings: NotificationSettings,
     """
     tracking = bool(settings.email_to)
 
-    if isinstance(result, TokenExpiredError):
-        logger.error(f"ANAF token expired — hard re-auth required: {result}")
-        if tracking:
-            notifications.send_token_expired_alert(settings, str(result))
-        return EXIT_FAILURE
-
-    if isinstance(result, ConfigurationError):
-        logger.error(f"Configuration error: {result}")
-        if tracking:
-            notifications.send_configuration_error_alert(settings, str(result))
-        return EXIT_CONFIGURATION
+    fatal = _alert_now(result, settings)
+    if fatal is not None:
+        return fatal
 
     if isinstance(result, SyncOutcome) and not result.failed:
         if tracking:
@@ -74,3 +67,47 @@ def report_sync(result: SyncOutcome | Exception, settings: NotificationSettings,
         if alert_due:
             notifications.send_sync_failure_alert(settings, count, details)
     return exit_code
+
+
+def report_process(result: ProcessOutcome | Exception, settings: NotificationSettings) -> int:
+    """Send any alert for a process run and choose the exit code; the Sync failure counter is not touched.
+
+    - Every XML converted or already converted: exit 0.
+    - Some ZIPs or XMLs failed: exit 1, so systemd marks the unit failed; the next run retries them.
+    - Token expired: alert at once, exit 1.
+    - Configuration error: alert at once, exit 2.
+    - Any other exception: exit 1.
+
+    Args:
+        result: The run's ``ProcessOutcome``, or the exception that ended it.
+        settings: Notification settings; ``email_to`` unset disables the alerts.
+
+    Returns:
+        int: The process exit code.
+    """
+    fatal = _alert_now(result, settings)
+    if fatal is not None:
+        return fatal
+    if isinstance(result, ProcessOutcome):
+        if not result.failed:
+            return EXIT_OK
+        details = "\n".join(f"{path}: {reason}" for path, reason in result.failed.items())
+        logger.warning(f"{len(result.failed)} file(s) failed to process:\n{details}")
+        return EXIT_FAILURE
+    logger.error(f"Process failed: {type(result).__name__}: {result}", exc_info=result)
+    return EXIT_FAILURE
+
+
+def _alert_now(result: object, settings: NotificationSettings) -> int | None:
+    """Alert at once on an expired token or a configuration error and return its exit code; None otherwise."""
+    if isinstance(result, TokenExpiredError):
+        logger.error(f"ANAF token expired — hard re-auth required: {result}")
+        if settings.email_to:
+            notifications.send_token_expired_alert(settings, str(result))
+        return EXIT_FAILURE
+    if isinstance(result, ConfigurationError):
+        logger.error(f"Configuration error: {result}")
+        if settings.email_to:
+            notifications.send_configuration_error_alert(settings, str(result))
+        return EXIT_CONFIGURATION
+    return None

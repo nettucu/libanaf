@@ -3,8 +3,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import zipfile
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import aiofiles
 from lxml import etree
@@ -17,10 +18,25 @@ from libanaf.exceptions import AnafRequestError
 from libanaf.invoices.client import EFacturaClient
 from libanaf.ubl.ubl_document import parse_ubl_document
 
-if TYPE_CHECKING:
-    from rich.progress import Progress
+ProgressCallback = Callable[[int, int], None]
+"""Called as ``on_progress(done, total)`` after each XML→PDF conversion attempt."""
 
 logger: logging.Logger = logging.getLogger(__name__)
+
+
+@dataclass
+class ProcessOutcome:
+    """What one ``process_invoices()`` run did with the downloaded files.
+
+    Attributes:
+        converted: PDFs written by this run.
+        already_converted: XMLs that already had their PDF.
+        failed: ZIP or XML path to failure reason, for files this run could not unzip or convert.
+    """
+
+    converted: list[Path] = field(default_factory=list)
+    already_converted: int = 0
+    failed: dict[Path, str] = field(default_factory=dict)
 
 
 def get_pdf_path(xml_path: Path) -> Path:
@@ -57,116 +73,6 @@ def get_pdf_path(xml_path: Path) -> Path:
     return xml_path.parent / outfname
 
 
-async def convert_to_pdf(
-    client: EFacturaClient,
-    xml: Path,
-    pdf: Path,
-    semaphore: asyncio.Semaphore,
-    progress: Progress,
-    taskid,
-) -> str:
-    """Call the ANAF API service to convert an XML invoice to PDF.
-
-    Concurrency is throttled via ``semaphore``.
-
-    Args:
-        client: The run's e-Factura client.
-        xml: Path to the UBL XML file to convert.
-        pdf: Destination path for the generated PDF.
-        semaphore: Semaphore limiting concurrent conversions.
-        progress: Rich `Progress` instance for reporting.
-        taskid: Progress task identifier to advance on success.
-
-    Returns:
-        str: ``"SUCCESS: <xml>"`` on success, or a short error description.
-
-    Raises:
-        TokenExpiredError: If the OAuth2 token cannot be refreshed.
-        TokenStoreError: If a refreshed token cannot be saved.
-    """
-    async with semaphore:
-        await asyncio.sleep(0.5)
-
-        async with aiofiles.open(xml) as f:
-            data = await f.read()
-
-        try:
-            content = await client.xml2pdf(data)
-        except AnafRequestError as e:
-            logger.error(f"Error converting {xml}: {e}")
-            return f"Error: {e}"
-
-        async with aiofiles.open(pdf, "wb") as pdf_file:
-            await pdf_file.write(content)
-
-        progress.update(task_id=taskid, file=xml, advance=1, refresh=True)
-
-    return f"SUCCESS: {xml}"
-
-
-async def process_invoices_async(
-    files_to_process: dict[Path, Path],
-    semaphore: asyncio.Semaphore,
-    token_store: TokenStore,
-    auth: AuthSettings,
-    efactura: EfacturaSettings,
-    retry: RetrySettings,
-) -> None:
-    """Process a batch of XML→PDF conversions asynchronously.
-
-    Opens one e-Factura client, then fans out ``convert_to_pdf`` coroutines for every entry in
-    ``files_to_process``, using ``semaphore`` to cap concurrent requests.
-
-    Args:
-        files_to_process: Mapping of XML source path → PDF destination path.
-        semaphore: Semaphore controlling maximum concurrent ANAF API calls.
-        token_store: Holds the OAuth token; a refreshed token is saved there.
-        auth: OAuth client settings, for the token refresh.
-        efactura: e-Factura endpoint URLs.
-        retry: Retry policy for the ANAF calls.
-    """
-    # Local import: rich is in the [cli] extra and `import libanaf` must work without it (moves to the CLI in #6).
-    from rich.console import Console
-    from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn
-
-    console = Console()
-
-    try:
-        async with EFacturaClient(auth, efactura, retry, token_store) as client:
-            with Progress(
-                SpinnerColumn(),
-                MofNCompleteColumn(),
-                TextColumn("[progress.description]{task.description}"),
-                BarColumn(),
-                TextColumn("[progress.percentage]{task.percentage:>3.1f}%"),
-                transient=False,
-            ) as progress:
-                overall_progress = progress.add_task("Overall progress", total=len(files_to_process))
-                progress.start_task(overall_progress)
-
-                tasks = [
-                    convert_to_pdf(
-                        client=client,
-                        xml=_xml,
-                        pdf=_pdf,
-                        semaphore=semaphore,
-                        progress=progress,
-                        taskid=overall_progress,
-                    )
-                    for _xml, _pdf in files_to_process.items()
-                ]
-
-                results = await asyncio.gather(*tasks, return_exceptions=True)
-                logger.debug(f"Processing results = {results}")
-
-        console.print("[bold green]Processed all missing PDFs.[/bold green]")
-        logger.info("Processed all missing PDFs.")
-
-    except Exception as e:
-        logger.error(f"Unexpected ERROR {e}", exc_info=e, stack_info=True)
-        console.print(f"[bold red]An error occurred:[/bold red] {e}")
-
-
 def _format_xml_file(xml_path: Path) -> None:
     """Pretty-print an XML file using lxml similar to ``xmllint --format``."""
     parser = etree.XMLParser(remove_blank_text=True)
@@ -183,7 +89,7 @@ def _format_xml_file(xml_path: Path) -> None:
         logger.warning(f"Failed to format XML file {xml_path}: {err}")
 
 
-def unzip_invoices(download_dir: Path) -> None:
+def unzip_invoices(download_dir: Path) -> dict[Path, str]:
     """Extract invoice ZIP archives and format any embedded XML files.
 
     Iterates over all ``*.zip`` files in ``download_dir``, extracting each
@@ -193,7 +99,11 @@ def unzip_invoices(download_dir: Path) -> None:
 
     Args:
         download_dir: Directory containing the downloaded ZIP archives.
+
+    Returns:
+        dict[Path, str]: ZIP path to failure reason, for archives that could not be extracted.
     """
+    failed: dict[Path, str] = {}
     for zip_file in download_dir.glob("*.zip"):
         try:
             with zipfile.ZipFile(zip_file, "r") as zip_handle:
@@ -208,8 +118,69 @@ def unzip_invoices(download_dir: Path) -> None:
                         extracted.rename(new_dest)
                         if new_dest.suffix.lower() == ".xml":
                             _format_xml_file(new_dest)
-        except zipfile.BadZipFile as e:
-            logger.error(f"Zip File {zip_file} is malformed: {e}. Moving on ...")
+        except (zipfile.BadZipFile, OSError) as e:
+            logger.error(f"Zip File {zip_file} could not be extracted: {e}. Moving on ...")
+            failed[zip_file] = f"{type(e).__name__}: {e}"
+    return failed
+
+
+async def _convert(client: EFacturaClient, xml: Path, pdf: Path, semaphore: asyncio.Semaphore) -> None:
+    """Convert one XML invoice to PDF through ANAF's ``xml2pdf``, throttled by ``semaphore``.
+
+    Raises:
+        AnafRequestError: If ANAF refuses or fails the conversion.
+        OSError: If the XML cannot be read or the PDF cannot be written.
+        UnicodeDecodeError: If the XML is not valid UTF-8.
+        TokenExpiredError: If the OAuth2 token cannot be refreshed.
+        TokenStoreError: If a refreshed token cannot be saved.
+    """
+    async with semaphore:
+        await asyncio.sleep(0.5)
+        async with aiofiles.open(xml) as f:
+            data = await f.read()
+        content = await client.xml2pdf(data)
+    # Write then rename: a half-written PDF would make the next run skip this XML.
+    part = pdf.with_name(f"{pdf.name}.part")
+    try:
+        async with aiofiles.open(part, "wb") as pdf_file:
+            await pdf_file.write(content)
+        part.replace(pdf)
+    except OSError:
+        part.unlink(missing_ok=True)
+        raise
+
+
+async def _convert_all(
+    client: EFacturaClient,
+    files_to_process: dict[Path, Path],
+    outcome: ProcessOutcome,
+    on_progress: ProgressCallback | None,
+) -> None:
+    """Convert every XML in ``files_to_process``; a file that fails is recorded in ``outcome.failed``.
+
+    Raises:
+        TokenExpiredError: If the OAuth2 token cannot be refreshed; ends the run.
+        TokenStoreError: If a refreshed token cannot be saved; ends the run.
+    """
+    semaphore = asyncio.Semaphore(2)
+    total = len(files_to_process)
+    done = 0
+
+    async def one(xml: Path, pdf: Path) -> None:
+        nonlocal done
+        try:
+            await _convert(client, xml, pdf, semaphore)
+            outcome.converted.append(pdf)
+        except (AnafRequestError, OSError, UnicodeDecodeError) as e:
+            logger.error(f"Error converting {xml}: {e}")
+            outcome.failed[xml] = str(e)
+        done += 1
+        if on_progress:
+            on_progress(done, total)
+
+    async with asyncio.TaskGroup() as group:
+        for xml, pdf in files_to_process.items():
+            group.create_task(one(xml, pdf))
 
 
 def process_invoices(
@@ -219,12 +190,9 @@ def process_invoices(
     auth: AuthSettings,
     efactura: EfacturaSettings,
     retry: RetrySettings,
-) -> None:
-    """Process downloaded invoices: unzip archives and convert XML to PDF.
-
-    Calls ``unzip_invoices`` on ``download_dir`` to
-    extract all ZIP files, then converts any XML files without a corresponding
-    PDF to PDF via the ANAF API.
+    on_progress: ProgressCallback | None = None,
+) -> ProcessOutcome:
+    """Unzip the downloaded invoices and convert every XML without a PDF through ANAF's ``xml2pdf``.
 
     Args:
         token_store: Holds the OAuth token; a refreshed token is saved there.
@@ -232,14 +200,34 @@ def process_invoices(
         auth: OAuth client settings, for the token refresh.
         efactura: e-Factura endpoint URLs.
         retry: Retry policy for the ANAF calls.
+        on_progress: Optional ``(done, total)`` callback after each conversion attempt.
+
+    Returns:
+        ProcessOutcome: PDFs written, XMLs already converted, and the per-file failures.
+
+    Raises:
+        TokenExpiredError: If the OAuth2 token cannot be refreshed.
+        TokenStoreError: If a refreshed token cannot be saved.
     """
-    unzip_invoices(download_dir=download_dir)
+    outcome = ProcessOutcome(failed=unzip_invoices(download_dir=download_dir))
 
     files_to_process: dict[Path, Path] = {}
     for xml_file in download_dir.glob("*.xml"):
         pdf_file: Path = get_pdf_path(xml_file)
-        if not pdf_file.exists():
+        if pdf_file.exists():
+            outcome.already_converted += 1
+        else:
             files_to_process[xml_file] = pdf_file
 
-    semaphore = asyncio.Semaphore(2)
-    asyncio.run(process_invoices_async(files_to_process, semaphore, token_store, auth, efactura, retry))
+    if files_to_process:
+
+        async def run() -> None:
+            async with EFacturaClient(auth, efactura, retry, token_store) as client:
+                await _convert_all(client, files_to_process, outcome, on_progress)
+
+        try:
+            asyncio.run(run())
+        except ExceptionGroup as group:
+            # TaskGroup wraps the error that ended the run (token refresh or save); raise it as is.
+            raise group.exceptions[0] from None
+    return outcome
