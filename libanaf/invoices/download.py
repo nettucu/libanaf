@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -75,7 +76,7 @@ async def download_invoice(
     Raises:
         AnafRequestError: If the request fails after retries or ANAF answers with an error payload.
         TokenExpiredError: If the OAuth2 token cannot be refreshed.
-        OSError: If writing the downloaded file to disk fails.
+        OSError: If saving the ZIP fails; no partial ZIP is left behind.
     """
     settings = get_settings()
 
@@ -108,7 +109,15 @@ async def download_invoice(
             raise AnafRequestError(f"ANAF refused the download: {reason}")
 
         file_path: Path = download_dir / f"{message_id}.zip"
-        file_path.write_bytes(response.content)
+        # Write then rename: a half-written ZIP would make the next run think the Message is downloaded.
+        part_path = file_path.with_name(f"{file_path.name}.part")
+        try:
+            part_path.write_bytes(response.content)
+            part_path.replace(file_path)
+        except OSError:
+            with contextlib.suppress(OSError):
+                part_path.unlink(missing_ok=True)
+            raise
         return file_path
 
 
@@ -117,7 +126,7 @@ async def _download_messages(
 ) -> None:
     """Download Messages concurrently (at most 5 at a time), recording each result in ``outcome``.
 
-    A Message that fails is recorded in ``outcome.failed`` and the others carry on.
+    A Message that fails (ANAF, network or disk) is recorded in ``outcome.failed`` and the others carry on.
 
     Args:
         message_ids: Message IDs to download.
@@ -127,7 +136,6 @@ async def _download_messages(
 
     Raises:
         TokenExpiredError: If the OAuth2 token cannot be refreshed.
-        OSError: If saving a file to disk fails.
     """
     settings = get_settings()
     semaphore = asyncio.Semaphore(5)
@@ -148,7 +156,7 @@ async def _download_messages(
         """Download one Message, recording the ZIP or the failure reason in ``outcome``."""
         try:
             outcome.downloaded.append(await download_invoice(client, message_id, download_dir, semaphore))
-        except AnafRequestError as e:
+        except (AnafRequestError, OSError) as e:
             logger.error(f"Message {message_id}: {e}")
             outcome.failed[message_id] = str(e)
         if on_progress:

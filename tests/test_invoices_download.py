@@ -26,7 +26,7 @@ ZIP = b"PK\x03\x04 zip bytes"
 
 def _handler(request: httpx.Request) -> httpx.Response:
     message_id = request.url.params["id"]
-    if message_id == "ok":
+    if message_id.startswith("ok"):
         return httpx.Response(200, content=ZIP, headers={"content-type": "application/zip"})
     if message_id == "refused":
         return httpx.Response(200, json={"eroare": "Nu aveti dreptul"}, headers={"content-type": "application/json"})
@@ -118,3 +118,15 @@ def test_import_libanaf_works_without_cli_extra() -> None:
         "import libanaf, libanaf.sync_report\n"
     )
     subprocess.run([sys.executable, "-c", blocker], check=True)
+
+
+def test_write_failure_fails_only_that_message_and_leaves_no_zip(setup) -> None:
+    download_dir, listed = setup
+    listed += [_message("ok"), _message("ok-unwritable")]
+    (download_dir / "ok-unwritable.zip.part").mkdir()  # writing there raises IsADirectoryError, an OSError
+
+    outcome = download()
+
+    assert outcome.downloaded == [download_dir / "ok.zip"]
+    assert set(outcome.failed) == {"ok-unwritable"}
+    assert not (download_dir / "ok-unwritable.zip").exists()
