@@ -29,9 +29,9 @@ def is_invoice_downloaded(message: dict[str, str], download_dir: Path) -> bool:
     Returns:
         bool: ``True`` if any of the expected archive filenames already exist.
     """
-    invoice_id: str = message["id"]
+    message_id: str = message["id"]
     id_solicitare: str = message["id_solicitare"]
-    possible_filenames = [f"{invoice_id}.zip", f"{id_solicitare}.zip", f"efactura_{id_solicitare}.zip"]
+    possible_filenames = [f"{message_id}.zip", f"{id_solicitare}.zip", f"efactura_{id_solicitare}.zip"]
     return any((download_dir / filename).exists() for filename in possible_filenames)
 
 
@@ -56,16 +56,16 @@ class SyncOutcome:
 
 
 async def download_invoice(
-    client: AsyncClient, invoice_id: str, download_dir: Path, semaphore: asyncio.Semaphore
+    client: AsyncClient, message_id: str, download_dir: Path, semaphore: asyncio.Semaphore
 ) -> Path:
     """Download a single invoice archive by Message ID.
 
-    Issues a GET request to the ANAF download endpoint for ``invoice_id`` and
+    Issues a GET request to the ANAF download endpoint for ``message_id`` and
     writes the ZIP to ``download_dir``. Concurrency is throttled via ``semaphore``.
 
     Args:
         client: Initialized ``httpx.AsyncClient`` (OAuth2-enabled) to make requests.
-        invoice_id: The Message ID to download.
+        message_id: The Message ID to download.
         download_dir: Directory where the downloaded ZIP file is saved.
         semaphore: Semaphore limiting the number of concurrent downloads.
 
@@ -81,7 +81,7 @@ async def download_invoice(
 
     async with semaphore:
         await asyncio.sleep(0.1)
-        url: str = f"{settings.efactura.download_url}?id={invoice_id}"
+        url: str = f"{settings.efactura.download_url}?id={message_id}"
         logger.info(f"Requesting invoice download from ANAF: GET {url}")
 
         response: Response | None = None
@@ -107,20 +107,20 @@ async def download_invoice(
                 reason = response.text
             raise AnafRequestError(f"ANAF refused the download: {reason}")
 
-        file_path: Path = download_dir / f"{invoice_id}.zip"
+        file_path: Path = download_dir / f"{message_id}.zip"
         file_path.write_bytes(response.content)
         return file_path
 
 
 async def _download_messages(
-    invoice_ids: Sequence[str], download_dir: Path, outcome: SyncOutcome, on_progress: ProgressCallback | None
+    message_ids: Sequence[str], download_dir: Path, outcome: SyncOutcome, on_progress: ProgressCallback | None
 ) -> None:
     """Download Messages concurrently (at most 5 at a time), recording each result in ``outcome``.
 
     A Message that fails is recorded in ``outcome.failed`` and the others carry on.
 
     Args:
-        invoice_ids: Message IDs to download.
+        message_ids: Message IDs to download.
         download_dir: Destination directory for the ZIP files.
         outcome: Collects downloaded paths and failure reasons.
         on_progress: Optional ``(done, total)`` callback after each attempt.
@@ -131,7 +131,7 @@ async def _download_messages(
     """
     settings = get_settings()
     semaphore = asyncio.Semaphore(5)
-    total = len(invoice_ids)
+    total = len(message_ids)
     auth_client = AnafAuthClient(
         client_id=settings.auth.client_id,
         client_secret=settings.auth.client_secret,
@@ -144,18 +144,18 @@ async def _download_messages(
         key_file=settings.connection.tls_key_file,
     )
 
-    async def download_and_record(client: AsyncClient, invoice_id: str) -> None:
+    async def download_and_record(client: AsyncClient, message_id: str) -> None:
         """Download one Message, recording the ZIP or the failure reason in ``outcome``."""
         try:
-            outcome.downloaded.append(await download_invoice(client, invoice_id, download_dir, semaphore))
+            outcome.downloaded.append(await download_invoice(client, message_id, download_dir, semaphore))
         except AnafRequestError as e:
-            logger.error(f"Message {invoice_id}: {e}")
-            outcome.failed[invoice_id] = str(e)
+            logger.error(f"Message {message_id}: {e}")
+            outcome.failed[message_id] = str(e)
         if on_progress:
             on_progress(len(outcome.downloaded) + len(outcome.failed), total)
 
     async with auth_client.get_client() as client:
-        await asyncio.gather(*(download_and_record(client, invoice_id) for invoice_id in invoice_ids))
+        await asyncio.gather(*(download_and_record(client, message_id) for message_id in message_ids))
 
 
 async def _download(

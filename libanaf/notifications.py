@@ -90,7 +90,7 @@ def send_configuration_error_alert(settings: NotificationSettings, error: str) -
     send_email("[libanaf] sync configuration error", body, settings)
 
 
-def send_network_failure_alert(settings: NotificationSettings, failure_count: int, details: str) -> None:
+def send_sync_failure_alert(settings: NotificationSettings, failure_count: int, details: str) -> None:
     """Send an alert that consecutive Sync failures have reached the configured threshold.
 
     Args:
@@ -101,8 +101,8 @@ def send_network_failure_alert(settings: NotificationSettings, failure_count: in
     body = (
         f"LibANAF sync has failed {failure_count} consecutive time(s) as of {_now()}.\n\n"
         f"Last run:\n{details}\n\n"
-        "This may indicate a network outage or ANAF API unavailability.\n"
-        "No action is needed if ANAF is temporarily down; the next successful\n"
+        "Usually a network outage or ANAF API unavailability; failed Messages are\n"
+        "retried on the next run. No action is needed if ANAF is temporarily down; the next successful\n"
         "sync will automatically reset the failure counter.\n"
     )
-    send_email(f"[libanaf] {failure_count} consecutive sync failure(s) — network/API error", body, settings)
+    send_email(f"[libanaf] {failure_count} consecutive sync failure(s)", body, settings)

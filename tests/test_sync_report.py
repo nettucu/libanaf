@@ -26,7 +26,7 @@ def alerts(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
 
 
 def _settings(threshold: int = 2) -> NotificationSettings:
-    return NotificationSettings(email_to="ops@example.com", network_failure_threshold=threshold)
+    return NotificationSettings(email_to="ops@example.com", sync_failure_threshold=threshold)
 
 
 def test_success_exits_0_and_resets_counter(tmp_path: Path, alerts: list) -> None:
@@ -41,7 +41,7 @@ def test_partial_failure_exits_0_but_counts_as_sync_failure(tmp_path: Path, aler
     state = tmp_path / "state.json"
 
     assert report_sync(PARTIAL, _settings(), state) == 0
-    assert _load(state).network_failures == 1
+    assert _load(state).sync_failures == 1
 
 
 def test_one_alert_at_threshold_with_real_count_and_failed_ids(tmp_path: Path, alerts: list) -> None:
@@ -69,7 +69,7 @@ def test_token_expired_alerts_immediately_without_counter(tmp_path: Path, alerts
     assert report_sync(TokenExpiredError("dead"), _settings(), state) == 1
     assert len(alerts) == 1
     assert "token expired" in alerts[0][0]
-    assert _load(state).network_failures == 0
+    assert _load(state).sync_failures == 0
 
 
 def test_configuration_error_exits_2_alerts_immediately_without_counter(tmp_path: Path, alerts: list) -> None:
@@ -78,7 +78,7 @@ def test_configuration_error_exits_2_alerts_immediately_without_counter(tmp_path
     assert report_sync(ConfigurationError("no CIF"), _settings(), state) == 2
     assert len(alerts) == 1
     assert "no CIF" in alerts[0][1]
-    assert _load(state).network_failures == 0
+    assert _load(state).sync_failures == 0
 
 
 def test_without_email_to_no_state_and_no_alerts(tmp_path: Path, alerts: list) -> None:
@@ -88,3 +88,22 @@ def test_without_email_to_no_state_and_no_alerts(tmp_path: Path, alerts: list) -
     assert report_sync(PARTIAL, NotificationSettings(), state) == 0
     assert not state.exists()
     assert alerts == []
+
+
+def test_state_file_written_before_the_rename_still_counts(tmp_path: Path, alerts: list) -> None:
+    state = tmp_path / "state.json"
+    state.write_text('{"network_failures": 1}')
+
+    report_sync(PARTIAL, _settings(threshold=2), state)
+
+    assert _load(state).sync_failures == 2
+    assert len(alerts) == 1
+
+
+def test_old_threshold_env_name_still_works(monkeypatch: pytest.MonkeyPatch) -> None:
+    from libanaf.config import AuthSettings, Settings
+
+    monkeypatch.setenv("LIBANAF_NOTIFICATION__NETWORK_FAILURE_THRESHOLD", "7")
+    settings = Settings(auth=AuthSettings(client_id="c", client_secret="s", redirect_uri="https://r.example"))
+
+    assert settings.notification.sync_failure_threshold == 7

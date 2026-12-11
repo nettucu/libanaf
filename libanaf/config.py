@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import set_key
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -82,7 +82,10 @@ class NotificationSettings(BaseModel):
     smtp_port: int = 25
     smtp_user: str | None = None
     smtp_password: str | None = None
-    network_failure_threshold: int = 5
+    # The old name keeps existing env files (LIBANAF_NOTIFICATION__NETWORK_FAILURE_THRESHOLD) working.
+    sync_failure_threshold: int = Field(
+        default=5, validation_alias=AliasChoices("sync_failure_threshold", "network_failure_threshold")
+    )
 
 
 class StateSettings(BaseModel):

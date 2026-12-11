@@ -104,10 +104,10 @@ invoices download (CLI)
   → report_sync(result, settings.notification, state_file) → exit code
       → TokenExpiredError: send_token_expired_alert(), exit 1
       → ConfigurationError (e.g. no CIF): send_configuration_error_alert(), exit 2
-      → other exception: record_network_failure(), exit 1
-      → SyncOutcome with failed Messages: record_network_failure(), exit 0
+      → other exception: record_sync_failure(), exit 1
+      → SyncOutcome with failed Messages: record_sync_failure(), exit 0
       → SyncOutcome without failures: record_success(), exit 0
-      → counted failure: send_network_failure_alert() once, when count == threshold
+      → counted failure: send_sync_failure_alert() once, when count == threshold
 ```
 
 ---
@@ -129,7 +129,7 @@ Settings are loaded via `pydantic-settings` with env prefix `LIBANAF_` and neste
 | `notification` | `smtp_port` | `LIBANAF_NOTIFICATION__SMTP_PORT` |
 | `notification` | `smtp_user` | `LIBANAF_NOTIFICATION__SMTP_USER` |
 | `notification` | `smtp_password` | `LIBANAF_NOTIFICATION__SMTP_PASSWORD` |
-| `notification` | `network_failure_threshold` | `LIBANAF_NOTIFICATION__NETWORK_FAILURE_THRESHOLD` |
+| `notification` | `sync_failure_threshold` | `LIBANAF_NOTIFICATION__SYNC_FAILURE_THRESHOLD` (old name `..._NETWORK_FAILURE_THRESHOLD` still accepted) |
 | `state` | `state_file` | `LIBANAF_STATE__STATE_FILE` |
 
 The env file path defaults to `secrets/.env` and is overridden by `LIBANAF_ENV_FILE`.
@@ -180,7 +180,7 @@ Message ID → reason) or raises. `sync_report.report_sync()` takes either and d
 | `TokenExpiredError` | untouched | immediately | 1 |
 | `ConfigurationError` | untouched | immediately | 2 |
 
-The threshold alert fires once, on the run whose count equals `network_failure_threshold` (default 5), and carries
+The threshold alert fires once, on the run whose count equals `sync_failure_threshold` (default 5), and carries
 the real count. Counter and alerts are inert while `email_to` is unset. A non-zero exit stops the systemd unit before
 `invoices process`.
 

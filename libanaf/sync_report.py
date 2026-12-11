@@ -12,7 +12,7 @@ from pathlib import Path
 from libanaf import notifications
 from libanaf.config import NotificationSettings
 from libanaf.exceptions import ConfigurationError, TokenExpiredError
-from libanaf.failure_tracker import record_network_failure, record_success
+from libanaf.failure_tracker import record_success, record_sync_failure
 from libanaf.invoices.download import SyncOutcome
 
 logger = logging.getLogger(__name__)
@@ -70,7 +70,7 @@ def report_sync(result: SyncOutcome | Exception, settings: NotificationSettings,
         exit_code = EXIT_FAILURE
 
     if tracking:
-        count = record_network_failure(state_file)
-        if count == settings.network_failure_threshold:
-            notifications.send_network_failure_alert(settings, count, details)
+        count = record_sync_failure(state_file)
+        if count == settings.sync_failure_threshold:
+            notifications.send_sync_failure_alert(settings, count, details)
     return exit_code
