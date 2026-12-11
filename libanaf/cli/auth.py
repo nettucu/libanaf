@@ -1,20 +1,22 @@
 import asyncio
 import logging
+import webbrowser
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 
 import jwt
 import typer
+from authlib.common.errors import AuthlibBaseError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
-from authlib.oauth2.rfc6749 import OAuth2Error
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from libanaf.auth import AnafAuthClient
-from libanaf.auth.server import OAuthCallbackServer
-from libanaf.auth.tls import ensure_tls_cert
-from libanaf.config import Settings, save_tokens
+from libanaf.auth import EnvFileTokenStore, OAuthFlow
+from libanaf.cli.callback_server import OAuthCallbackServer
+from libanaf.cli.tls import ensure_tls_cert
+from libanaf.config import Settings, env_file
 from libanaf.exceptions import AuthorizationError
 
 logger = logging.getLogger(__name__)
@@ -24,26 +26,43 @@ console = Console()
 def auth(ctx: typer.Context) -> None:
     """Authenticate to ANAF portal and retrieve tokens."""
     settings: Settings = ctx.obj
-    client = AnafAuthClient(
-        client_id=settings.auth.client_id,
-        client_secret=settings.auth.client_secret,
-        auth_url=settings.auth.auth_url,
-        token_url=settings.auth.token_url,
-        redirect_uri=settings.auth.redirect_uri,
-        access_token=settings.connection.access_token,
-        refresh_token=settings.connection.refresh_token,
-        cert_file=settings.connection.tls_cert_file,
-        key_file=settings.connection.tls_key_file,
-    )
+    flow = OAuthFlow(settings.auth, EnvFileTokenStore(env_file()))
+    cert_path, key_path = ensure_tls_cert(settings.connection.tls_cert_file, settings.connection.tls_key_file)
     while True:
         try:
-            token = client.get_access_token()
-            save_tokens(token)
-            logger.debug(f"token = {token}")
+            _authorize(flow, cert_path, key_path)
             break
         except AuthorizationError as e:
             if not typer.confirm(f"Authorization error: {e}. Retry?", default=True):
                 raise typer.Exit(1)
+
+
+def _authorize(flow: OAuthFlow, cert_path: Path, key_path: Path) -> None:
+    """Open ANAF's consent page, wait for the redirect on the local server and exchange the code.
+
+    Args:
+        flow: The OAuth flow; it saves the token.
+        cert_path: TLS certificate of the local callback server.
+        key_path: TLS key of the local callback server.
+
+    Raises:
+        AuthorizationError: If ANAF denies the consent, the ``state`` does not match (CSRF check) or the code
+            is refused.
+        TokenStoreError: If the token cannot be saved.
+    """
+    url, state = flow.authorization_url()
+    logger.info(f"Opening web browser with the URL:\n{url}")
+    webbrowser.open_new(url)
+    response = OAuthCallbackServer(use_ssl=True, cert_file=str(cert_path), key_file=str(key_path)).get_auth_response()
+
+    if "error" in response:
+        logger.error(f"Authorization code error: {response['error']}")
+        raise AuthorizationError(response["error"])
+    if response.get("state") != state:
+        logger.error(f"State mismatch: expected {state!r}, got {response.get('state')!r}")
+        raise AuthorizationError("state_mismatch")
+
+    asyncio.run(flow.exchange_code(response["code"], state))
 
 
 def show_token(
@@ -112,7 +131,7 @@ def _verify_refresh_token(settings: Settings) -> None:
     """Exchange the stored refresh token against ANAF's token endpoint to confirm it is live.
 
     ANAF rotates refresh tokens on use, so a successful check replaces the
-    stored refresh token with a new one (via ``save_tokens``) and invalidates
+    stored refresh token with a new one (in the env file) and invalidates
     the old one. Prompts for confirmation before making the live call.
 
     Args:
@@ -137,14 +156,14 @@ def _verify_refresh_token(settings: Settings) -> None:
         token = asyncio.run(
             client.refresh_token(settings.auth.token_url, refresh_token=settings.connection.refresh_token)
         )
-    except OAuth2Error as e:
+    except AuthlibBaseError as e:
         console.print(Panel(f"[red]Refresh token is INVALID or expired:[/red] {e}", title="Verify Refresh Token"))
         return
     except Exception as e:
         console.print(Panel(f"[red]Verification failed: {e}[/red]", title="Verify Refresh Token"))
         return
 
-    save_tokens(token)
+    EnvFileTokenStore(env_file()).save(token)
     console.print(Panel("[green]Refresh token is VALID. New tokens saved.[/green]", title="Verify Refresh Token"))
 
 

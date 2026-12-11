@@ -12,20 +12,22 @@ libanaf is a modular Python package (≥3.11) that exposes both a **library API*
 libanaf/
 ├── __init__.py              # Public API — re-exports from all sub-packages via __all__
 ├── config.py                # Settings(BaseSettings) — env prefix LIBANAF_, nested delimiter __
-├── exceptions.py            # AnafException → AnafRequestError, AuthorizationError → TokenExpiredError
+├── exceptions.py            # AnafException → AnafRequestError → AnafMessageError, AuthorizationError → TokenExpiredError, TokenStoreError
 ├── types.py                 # Shared types: Filter enum (E/T/P/R)
 ├── failure_tracker.py       # Persistent JSON failure counter for sync monitoring
 ├── notifications.py         # Email alerts via smtplib (STARTTLS + auth for Gmail)
 ├── sync_report.py           # report_sync(): SyncOutcome or exception → counter, alerts, exit code
 │
 ├── auth/
-│   ├── __init__.py          # Re-exports: AnafAuthClient, OAuthCallbackServer
-│   ├── client.py            # AnafAuthClient — OAuth2 Authorization Code flow via Authlib
-│   └── server.py            # OAuthCallbackServer — Flask + TLS local redirect server
+│   ├── __init__.py          # Re-exports: OAuthFlow, TokenStore, EnvFileTokenStore, MemoryTokenStore
+│   ├── oauth.py             # OAuthFlow — authorization URL + code exchange (no browser, no server); saves the token
+│   └── tokens.py            # TokenStore port; EnvFileTokenStore (LIBANAF_CONNECTION__* keys), MemoryTokenStore
 │
 ├── cli/
 │   ├── app.py               # Root Typer app; @app.callback() guards get_settings()
-│   ├── auth.py              # `auth` command (retry loop + typer.confirm), `show-token`
+│   ├── auth.py              # `auth` command (browser + callback server + OAuthFlow), `show-token`, `test-tls-server`
+│   ├── callback_server.py   # OAuthCallbackServer — werkzeug + TLS local redirect server
+│   ├── tls.py               # ensure_tls_cert() — self-signed cert for the callback server
 │   └── invoices/
 │       ├── __init__.py      # Typer sub-app: registers list/show/summary/prod-summary/download/process/render-pdf
 │       ├── list.py          # `invoices list` — fetches and displays message list in a Rich table
@@ -38,14 +40,14 @@ libanaf/
 │
 ├── invoices/
 │   ├── __init__.py          # Public API via __all__
-│   ├── list.py              # fetch_invoice_list() — async, queries listaMesajeFactura endpoint
+│   ├── client.py            # EFacturaClient (list_messages, download_zip, xml2pdf, token refresh), EFacturaMessage
 │   ├── download.py          # download() → SyncOutcome; fetches ZIPs, skips already-downloaded IDs
 │   ├── process.py           # process_invoices() — unzip, extract XML, call ANAF xml2pdf API
 │   ├── query.py             # collect_documents() — parallel XML parsing (ThreadPoolExecutor, 8 threads)
 │   ├── summary.py           # SummaryRow, build_summary_rows(), summarize_invoices()
 │   ├── product_summary.py   # ProductSummaryRow, build_product_summary_rows(), summarize_products()
 │   ├── common.py            # Shared helpers: ensure_date_range(), DateValidationError
-│   └── _retry.py            # anaf_retrying() — tenacity retry decorator for ANAF calls
+│   └── _retry.py            # anaf_retrying() — tenacity retry on transport errors, 5xx and 429
 │
 └── ubl/
     ├── __init__.py          # Public API via __all__
@@ -63,18 +65,16 @@ libanaf/
 ### Auth flow
 ```
 libanaf auth
-  → AnafAuthClient.get_access_token()
-  → OAuthCallbackServer (Flask + TLS on localhost:8000)
-  → browser opens ANAF OAuth URL
-  → callback receives code → exchanges for tokens
-  → save_tokens() writes to secrets/.env via python-dotenv
-  → get_settings() cache cleared
+  → OAuthFlow.authorization_url() → browser opens it
+  → OAuthCallbackServer (werkzeug + TLS on localhost:8000) receives code + state; CLI checks state
+  → OAuthFlow.exchange_code() → EnvFileTokenStore saves the token to the env file, then returns it
 ```
 
 ### Invoice download
 ```
 libanaf invoices download
-  → fetch_invoice_list() [async, ANAF listaMesajeFactura]
+  → one EFacturaClient for the run (refreshes an expired token, saving it before the request continues)
+  → EFacturaClient.list_messages() [ANAF listaMesajeFactura] → list[EFacturaMessage]
   → compares message IDs against already-downloaded files in dlds/
   → downloads missing ZIPs from ANAF descarcare endpoint
   → stores as {id}.zip in settings.storage.download_dir (default: dlds/)
@@ -133,7 +133,8 @@ Settings are loaded via `pydantic-settings` with env prefix `LIBANAF_` and neste
 | `state` | `state_file` | `LIBANAF_STATE__STATE_FILE` |
 
 The env file path defaults to `secrets/.env` and is overridden by `LIBANAF_ENV_FILE`.
-`get_settings()` is `@lru_cache` — call `get_settings.cache_clear()` after writing new tokens.
+`get_settings()` is `@lru_cache`; tokens are read and written through `EnvFileTokenStore(env_file())`, not through
+the cached settings.
 
 Notifications are **disabled by default** (`email_to` is unset). Set `LIBANAF_NOTIFICATION__EMAIL_TO` to activate. See `secrets/.env.example` for a complete reference.
 
@@ -161,10 +162,13 @@ Notifications are **disabled by default** (`email_to` is unset). Set `LIBANAF_NO
 
 - `AnafException` — base
   - `AnafRequestError` — HTTP or API-level errors (ANAF returned `"eroare"`)
+    - `AnafMessageError` — ANAF refused one Message's download (`message_id`, `eroare`); fails only that Message
   - `AuthorizationError` — OAuth flow failures
-    - `TokenExpiredError` — refresh token is invalid; hard re-auth via `libanaf auth` is required
+    - `TokenExpiredError` — no token, or the refresh token is refused; hard re-auth via `libanaf auth` is required
+  - `TokenStoreError` — a token ANAF issued could not be saved; the run stops
   - `ConfigurationError` — a required setting is missing (e.g. no CIF); also a `ValueError`
-- Retry policy: `anaf_retrying()` (tenacity) — exponential backoff on transient errors; configured via `settings.retry.*`
+- Retry policy: `anaf_retrying()` (tenacity) — exponential backoff on transport errors, 5xx and 429 (not other 4xx);
+  configured via `settings.retry.*`
 - CLI layer catches library exceptions and prints user-friendly messages via Rich before exiting with non-zero code
 
 ### Sync failure notifications (`report_sync()`)

@@ -2,6 +2,8 @@
 
 import logging
 
+from libanaf.auth import EnvFileTokenStore
+from libanaf.config import env_file
 from libanaf.invoices.process import process_invoices
 
 logger = logging.getLogger(__name__)
@@ -13,4 +15,4 @@ def invoices_process() -> None:
     2. Uses the ANAF API to convert the files to PDF
     """
     logger.info("Starting processing ...")
-    process_invoices()
+    process_invoices(EnvFileTokenStore(env_file()))

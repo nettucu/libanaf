@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from libanaf.config import get_settings, save_tokens
+from libanaf.config import get_settings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,25 +47,6 @@ def test_settings_anaf_defaults(tmp_path, monkeypatch):
     assert settings.retry.count == 3
     assert settings.retry.delay == 5
     assert settings.retry.backoff_factor == 2
-
-
-def test_save_tokens(tmp_path, monkeypatch):
-    """Test save_tokens writes to the correct env file."""
-    env_file = tmp_path / ".env"
-    env_file.write_text(
-        "LIBANAF_AUTH__CLIENT_ID=test\n"
-        "LIBANAF_AUTH__CLIENT_SECRET=secret\n"
-        "LIBANAF_AUTH__REDIRECT_URI=https://localhost\n"
-    )
-    monkeypatch.setenv("LIBANAF_ENV_FILE", str(env_file))
-
-    save_tokens({"access_token": "new_access", "refresh_token": "new_refresh"})
-
-    content = env_file.read_text()
-    assert "LIBANAF_CONNECTION__ACCESS_TOKEN" in content
-    assert "new_access" in content
-    assert "LIBANAF_CONNECTION__REFRESH_TOKEN" in content
-    assert "new_refresh" in content
 
 
 def test_get_settings_caching(tmp_path, monkeypatch):

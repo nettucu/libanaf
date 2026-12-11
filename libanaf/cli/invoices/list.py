@@ -1,8 +1,8 @@
 """CLI command for listing invoices from the ANAF API."""
 
+import asyncio
 import logging
-from asyncio import AbstractEventLoop
-from collections.abc import Awaitable, Callable
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated
 
@@ -10,8 +10,10 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from libanaf.exceptions import AnafRequestError
-from libanaf.invoices.list import fetch_invoice_list
+from libanaf.auth import EnvFileTokenStore
+from libanaf.config import Settings, env_file
+from libanaf.exceptions import AnafException
+from libanaf.invoices.client import EFacturaClient, EFacturaMessage
 from libanaf.types import Filter
 
 console = Console()
@@ -19,8 +21,9 @@ logger = logging.getLogger(__name__)
 
 
 def invoices_list(
+    ctx: typer.Context,
     days: Annotated[
-        int | None,
+        int,
         typer.Argument(
             help="Numărul de zile pentru care se face interogarea, format numeric, valorile acceptate de la 1 la 60"
         ),
@@ -38,30 +41,30 @@ def invoices_list(
     ] = Filter.P,
 ) -> None:
     """Get the list of available invoices."""
+    settings: Settings = ctx.obj
+    cif = cif or settings.storage.default_cif
+    if cif is None:
+        typer.secho("No CIF given and LIBANAF_STORAGE__DEFAULT_CIF is not set.", fg=typer.colors.RED)
+        raise typer.Exit(code=2)
     typer.echo(f"Starting invoice list for the last {days} days for CIF: {cif} and filter {filter}")
-    try:
-        import asyncio
 
-        loop: AbstractEventLoop = asyncio.get_event_loop()
-        func: Callable[
-            [int | None, int | None, Filter | None],
-            Awaitable[dict[str, str | list[dict[str, str]]]],
-        ] = fetch_invoice_list
-        data: dict[str, str | list[dict[str, str]]] = loop.run_until_complete(func(days, cif, filter))
-        display_invoices(data)
-    except AnafRequestError as e:
+    async def fetch() -> list[EFacturaMessage]:
+        store = EnvFileTokenStore(env_file())
+        async with EFacturaClient(settings.auth, settings.efactura, settings.retry, store) as client:
+            return await client.list_messages(days, cif, filter)
+
+    try:
+        display_invoices(asyncio.run(fetch()))
+    except AnafException as e:
         typer.secho(str(e), fg=typer.colors.RED)
         raise typer.Exit(code=1)
-    except Exception as e:
-        typer.secho(f"An unexpected error occurred: {e}", fg=typer.colors.RED)
-        raise typer.Exit(code=1)
 
 
-def display_invoices(data: dict) -> None:
+def display_invoices(messages: Sequence[EFacturaMessage]) -> None:
     """Render the ANAF invoice message list in a Rich table.
 
     Args:
-        data: Parsed JSON response from ``fetch_invoice_list``.
+        messages: The listed Messages.
     """
     table = Table(title="Lista Mesaje Disponibile", title_justify="left")
     table.add_column("Data Creare", justify="center")
@@ -71,22 +74,18 @@ def display_invoices(data: dict) -> None:
     table.add_column("Tip", justify="center")
     table.add_column("Id", justify="center")
 
-    for mesaj in data.get("mesaje", []):
-        data_creare = datetime.strptime(mesaj["data_creare"], "%Y%m%d%H%M").strftime("%Y-%m-%d %H:%M:%S")
-        id_solicitare = mesaj["id_solicitare"]
-        detalii = mesaj["detalii"]
-        tip = mesaj["tip"]
-        id_ = mesaj["id"]
+    for mesaj in messages:
+        data_creare = datetime.strptime(mesaj.data_creare, "%Y%m%d%H%M").strftime("%Y-%m-%d %H:%M:%S")
 
         id_incarcare: str = ""
         cif_emitent: str = ""
-        details_parts = detalii.split()
+        details_parts = mesaj.detalii.split()
         for part in details_parts:
             if part.startswith("id_incarcare="):
                 id_incarcare = part.split("=")[1]
             if part.startswith("cif_emitent="):
                 cif_emitent = part.split("=")[1]
 
-        table.add_row(data_creare, id_solicitare, id_incarcare, cif_emitent, tip, id_)
+        table.add_row(data_creare, mesaj.id_solicitare, id_incarcare, cif_emitent, mesaj.tip, mesaj.id)
 
     console.print(table)

@@ -43,3 +43,25 @@ class ConfigurationError(AnafException, ValueError):
     """
 
     pass
+
+
+class AnafMessageError(AnafRequestError):
+    """Raised when ANAF answers a Message download with an ``{"eroare": ...}`` payload instead of the ZIP.
+
+    Attributes:
+        message_id: The Message ANAF refused.
+        eroare: ANAF's error text.
+    """
+
+    def __init__(self, message_id: str, eroare: str) -> None:
+        super().__init__(f"ANAF refused Message {message_id}: {eroare}")
+        self.message_id = message_id
+        self.eroare = eroare
+
+
+class TokenStoreError(AnafException):
+    """Raised when a token ANAF issued cannot be saved.
+
+    ANAF rotates the refresh token on every issue, so the run stops: carrying on with an unsaved token would
+    force a browser re-authentication next time.
+    """
