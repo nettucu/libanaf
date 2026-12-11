@@ -10,7 +10,7 @@ libanaf is a modular Python package (≥3.11) that exposes both a **library API*
 
 ```
 libanaf/
-├── __init__.py              # Public API — re-exports from all sub-packages via __all__
+├── __init__.py              # The public interface (ADR 0003): consumers import only names in __all__
 ├── config.py                # Settings(BaseSettings) — env prefix LIBANAF_, nested delimiter __
 ├── exceptions.py            # AnafException → AnafRequestError → AnafMessageError, AuthorizationError → TokenExpiredError, TokenStoreError
 ├── types.py                 # Shared types: Filter enum (E/T/P/R)
