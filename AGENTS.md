@@ -36,7 +36,8 @@ git config core.hooksPath .githooks                        # Once per clone: pre
 
 - Env prefix `LIBANAF_`, nested delimiter `__` (e.g. `LIBANAF_AUTH__CLIENT_ID`); env file from `LIBANAF_ENV_FILE`
   (default `secrets/.env`). `secrets/.env.example` is the full reference.
-- `save_tokens()` writes tokens back via python-dotenv `set_key`; clear the `get_settings()` cache after it.
+- Tokens live in the env file under `LIBANAF_CONNECTION__*`, read and written by `EnvFileTokenStore(env_file())`;
+  `get_settings()` caches its own copy, so it is stale after a refresh.
 - Systemd units use `secrets/.env.localhost` (`conf/systemd/`, gitignored).
 
 ## Invariants

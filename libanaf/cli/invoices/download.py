@@ -7,7 +7,8 @@ import typer
 from rich.console import Console
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn
 
-from libanaf.config import Settings
+from libanaf.auth import EnvFileTokenStore
+from libanaf.config import Settings, env_file
 from libanaf.exceptions import ConfigurationError, TokenExpiredError
 from libanaf.invoices.download import SyncOutcome, download
 from libanaf.sync_report import report_sync
@@ -41,7 +42,7 @@ def _print_result(result: SyncOutcome | Exception) -> None:
 def invoices_download(
     ctx: typer.Context,
     days: Annotated[
-        int | None,
+        int,
         typer.Argument(
             help="Numărul de zile pentru care se face interogarea, format numeric, valorile acceptate de la 1 la 60"
         ),
@@ -76,7 +77,13 @@ def invoices_download(
     ) as progress:
         task = progress.add_task("Downloading invoices", total=None)
         try:
-            result = download(days, cif, filter, lambda done, total: progress.update(task, completed=done, total=total))
+            result = download(
+                days,
+                cif,
+                filter,
+                lambda done, total: progress.update(task, completed=done, total=total),
+                token_store=EnvFileTokenStore(env_file()),
+            )
         except Exception as e:
             result = e
     _print_result(result)

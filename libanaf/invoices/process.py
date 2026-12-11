@@ -1,21 +1,20 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import aiofiles
-from httpx import AsyncClient, HTTPStatusError, ReadTimeout, Response
 from lxml import etree
 from pydantic import ValidationError
 from pydantic_xml import ParsingError
 
-from libanaf.auth import AnafAuthClient
+from libanaf.auth.tokens import TokenStore
 from libanaf.config import get_settings
-from libanaf.invoices._retry import anaf_retrying
+from libanaf.exceptions import AnafRequestError
+from libanaf.invoices.client import EFacturaClient
 from libanaf.ubl.ubl_document import parse_ubl_document
 
 if TYPE_CHECKING:
@@ -59,7 +58,7 @@ def get_pdf_path(xml_path: Path) -> Path:
 
 
 async def convert_to_pdf(
-    client: AsyncClient,
+    client: EFacturaClient,
     xml: Path,
     pdf: Path,
     semaphore: asyncio.Semaphore,
@@ -68,12 +67,10 @@ async def convert_to_pdf(
 ) -> str:
     """Call the ANAF API service to convert an XML invoice to PDF.
 
-    Posts the content of ``xml`` to the ANAF xml2pdf endpoint with retry
-    logic, writing the resulting PDF bytes to ``pdf``. Concurrency is
-    throttled via ``semaphore``.
+    Concurrency is throttled via ``semaphore``.
 
     Args:
-        client: Authenticated `httpx.AsyncClient` to use for the request.
+        client: The run's e-Factura client.
         xml: Path to the UBL XML file to convert.
         pdf: Destination path for the generated PDF.
         semaphore: Semaphore limiting concurrent conversions.
@@ -82,62 +79,43 @@ async def convert_to_pdf(
 
     Returns:
         str: ``"SUCCESS: <xml>"`` on success, or a short error description.
-    """
-    settings = get_settings()
 
+    Raises:
+        TokenExpiredError: If the OAuth2 token cannot be refreshed.
+        TokenStoreError: If a refreshed token cannot be saved.
+    """
     async with semaphore:
         await asyncio.sleep(0.5)
 
-        url = settings.efactura.xml2pdf_url
-        headers = {"Content-Type": "text/plain"}
         async with aiofiles.open(xml) as f:
             data = await f.read()
 
-        response: Response | None = None
         try:
-            async for attempt in anaf_retrying(settings.retry, logger):
-                with attempt:
-                    response = await client.post(url=url, headers=headers, content=data, timeout=30.0)
-                    response.raise_for_status()
-        except Exception as e:
+            content = await client.xml2pdf(data)
+        except AnafRequestError as e:
             logger.error(f"Error converting {xml}: {e}")
             return f"Error: {e}"
 
-        if response is None:
-            return f"Error: No response for {xml}"
-
-        if response.status_code != 200:
-            logger.error(f"Unexpected HTTP status code {response.status_code} {response.reason_phrase}")
-            return f"Unexpected HTTP status code {response.status_code} {response.reason_phrase}"
-
-        content_type = response.headers["content-type"]
-        if any(s in content_type for s in ("application/json", "text/plain")):
-            try:
-                message = response.json()
-                logger.error(f"Error received downloading: {url} - {message['eroare']}")
-                return f"Error: {message.get('eroare', message)}"
-            except json.JSONDecodeError:
-                logger.error(f"Unknow error for url: {url}")
-                return f"Unknow error for url: {url}"
-
         async with aiofiles.open(pdf, "wb") as pdf_file:
-            await pdf_file.write(response.content)
+            await pdf_file.write(content)
 
         progress.update(task_id=taskid, file=xml, advance=1, refresh=True)
 
     return f"SUCCESS: {xml}"
 
 
-async def process_invoices_async(files_to_process: dict[Path, Path], semaphore: asyncio.Semaphore) -> None:
+async def process_invoices_async(
+    files_to_process: dict[Path, Path], semaphore: asyncio.Semaphore, token_store: TokenStore
+) -> None:
     """Process a batch of XML→PDF conversions asynchronously.
 
-    Builds an authenticated ANAF HTTP client, then fans out ``convert_to_pdf``
-    coroutines for every entry in ``files_to_process``, using ``semaphore`` to
-    cap concurrent requests.
+    Opens one e-Factura client, then fans out ``convert_to_pdf`` coroutines for every entry in
+    ``files_to_process``, using ``semaphore`` to cap concurrent requests.
 
     Args:
         files_to_process: Mapping of XML source path → PDF destination path.
         semaphore: Semaphore controlling maximum concurrent ANAF API calls.
+        token_store: Holds the OAuth token; a refreshed token is saved there.
     """
     # Local import: rich is in the [cli] extra and `import libanaf` must work without it (moves to the CLI in #6).
     from rich.console import Console
@@ -147,54 +125,36 @@ async def process_invoices_async(files_to_process: dict[Path, Path], semaphore: 
 
     try:
         settings = get_settings()
-        httpx_client: AsyncClient = AnafAuthClient(
-            client_id=settings.auth.client_id,
-            client_secret=settings.auth.client_secret,
-            auth_url=settings.auth.auth_url,
-            token_url=settings.auth.token_url,
-            redirect_uri=settings.auth.redirect_uri,
-            access_token=settings.connection.access_token,
-            refresh_token=settings.connection.refresh_token,
-            cert_file=settings.connection.tls_cert_file,
-            key_file=settings.connection.tls_key_file,
-        ).get_client()
+        async with EFacturaClient(settings.auth, settings.efactura, settings.retry, token_store) as client:
+            with Progress(
+                SpinnerColumn(),
+                MofNCompleteColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(),
+                TextColumn("[progress.percentage]{task.percentage:>3.1f}%"),
+                transient=False,
+            ) as progress:
+                overall_progress = progress.add_task("Overall progress", total=len(files_to_process))
+                progress.start_task(overall_progress)
 
-        with Progress(
-            SpinnerColumn(),
-            MofNCompleteColumn(),
-            TextColumn("[progress.description]{task.description}"),
-            BarColumn(),
-            TextColumn("[progress.percentage]{task.percentage:>3.1f}%"),
-            transient=False,
-        ) as progress:
-            overall_progress = progress.add_task("Overall progress", total=len(files_to_process))
-            progress.start_task(overall_progress)
+                tasks = [
+                    convert_to_pdf(
+                        client=client,
+                        xml=_xml,
+                        pdf=_pdf,
+                        semaphore=semaphore,
+                        progress=progress,
+                        taskid=overall_progress,
+                    )
+                    for _xml, _pdf in files_to_process.items()
+                ]
 
-            tasks = [
-                convert_to_pdf(
-                    client=httpx_client,
-                    xml=_xml,
-                    pdf=_pdf,
-                    semaphore=semaphore,
-                    progress=progress,
-                    taskid=overall_progress,
-                )
-                for _xml, _pdf in files_to_process.items()
-            ]
-
-            results = await asyncio.gather(*tasks, return_exceptions=True)
-            logger.debug(f"Processing results = {results}")
+                results = await asyncio.gather(*tasks, return_exceptions=True)
+                logger.debug(f"Processing results = {results}")
 
         console.print("[bold green]Processed all missing PDFs.[/bold green]")
         logger.info("Processed all missing PDFs.")
 
-    except HTTPStatusError as e:
-        console.log(f"[bold red]HTTP error occurred:[/bold red] {e}")
-        logger.error(f"HTTP error occurred: {e}", exc_info=e, stack_info=True)
-    except ReadTimeout as e:
-        console.log(f"[bold red]HTTP Timeout occured:[/bold red]. Ignoring ... {e}")
-        logger.error(f"HTTP Timeout occured: {e}", exc_info=e, stack_info=True)
-        await asyncio.sleep(5)
     except Exception as e:
         logger.error(f"Unexpected ERROR {e}", exc_info=e, stack_info=True)
         console.print(f"[bold red]An error occurred:[/bold red] {e}")
@@ -245,12 +205,15 @@ def unzip_invoices(download_dir: Path) -> None:
             logger.error(f"Zip File {zip_file} is malformed: {e}. Moving on ...")
 
 
-def process_invoices():
+def process_invoices(token_store: TokenStore) -> None:
     """Process downloaded invoices: unzip archives and convert XML to PDF.
 
     Reads the download directory from settings, calls ``unzip_invoices`` to
     extract all ZIP files, then converts any XML files without a corresponding
     PDF to PDF via the ANAF API.
+
+    Args:
+        token_store: Holds the OAuth token; a refreshed token is saved there.
     """
     settings = get_settings()
 
@@ -265,4 +228,4 @@ def process_invoices():
             files_to_process[xml_file] = pdf_file
 
     semaphore = asyncio.Semaphore(2)
-    asyncio.run(process_invoices_async(files_to_process=files_to_process, semaphore=semaphore))
+    asyncio.run(process_invoices_async(files_to_process, semaphore, token_store))

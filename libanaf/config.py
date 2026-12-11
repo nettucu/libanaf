@@ -6,7 +6,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from dotenv import set_key
 from pydantic import AliasChoices, BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -113,28 +112,14 @@ class Settings(BaseSettings):
     state: StateSettings = StateSettings()
 
 
+def env_file() -> Path:
+    """Return the env file consumers load settings from and keep tokens in (``LIBANAF_ENV_FILE``)."""
+    return Path(os.environ.get("LIBANAF_ENV_FILE", "secrets/.env"))
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    env_file = os.environ.get("LIBANAF_ENV_FILE", "secrets/.env")
-    return Settings(_env_file=env_file)
-
-
-def save_tokens(tokens: dict[str, Any]) -> None:
-    """Save the access and refresh tokens to the environment file.
-
-    Reads the target env-file path from the ``LIBANAF_ENV_FILE`` environment
-    variable (defaulting to ``secrets/.env``) and writes the ``access_token``
-    and ``refresh_token`` values using python-dotenv's ``set_key`` helper so
-    that the file is updated in-place without disturbing other entries.
-
-    Args:
-        tokens: Mapping that must contain ``"access_token"`` and
-            ``"refresh_token"`` string values, as returned by Authlib's
-            ``fetch_token`` / ``refresh_token`` flows.
-    """
-    env_file = os.environ.get("LIBANAF_ENV_FILE", "secrets/.env")
-    set_key(env_file, "LIBANAF_CONNECTION__ACCESS_TOKEN", tokens["access_token"])
-    set_key(env_file, "LIBANAF_CONNECTION__REFRESH_TOKEN", tokens["refresh_token"])
+    return Settings(_env_file=env_file())
 
 
 def setup_logging(verbose: bool, settings: Settings) -> None:
