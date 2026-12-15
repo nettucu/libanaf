@@ -38,6 +38,7 @@ build-backend = "hatchling.build"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.coverage.run]
 source = ["libanaf"]
