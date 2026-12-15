@@ -15,7 +15,7 @@ import logging
 from datetime import datetime
 from typing import Any
 
-import httpx
+import httpx2
 from pydantic import BaseModel, Field, field_validator
 
 from libanaf.exceptions import AnafRequestError, SpvSessionError
@@ -70,11 +70,11 @@ class SpvClient:
         """Create the client.
 
         Args:
-            session: Provider of an authorized ``httpx.Client``.
+            session: Provider of an authorized ``httpx2.Client``.
         """
         self.session: SpvSession = session
 
-    def _get(self, endpoint: str, params: dict[str, str]) -> httpx.Response:
+    def _get(self, endpoint: str, params: dict[str, str]) -> httpx2.Response:
         """Issue a GET and reject responses that are not SPV payloads.
 
         Args:
@@ -91,8 +91,8 @@ class SpvClient:
         try:
             with self.session.client() as client:
                 logger.info(f"Requesting SPV: GET {endpoint} params={params}")
-                response: httpx.Response = client.get(endpoint, params=params)
-        except httpx.HTTPError as e:
+                response: httpx2.Response = client.get(endpoint, params=params)
+        except httpx2.HTTPError as e:
             raise AnafRequestError(f"SPV request {endpoint} failed: {e}") from e
 
         logger.info(f"SPV response: {response.status_code} for {response.url.path}")
@@ -108,7 +108,7 @@ class SpvClient:
         return response
 
     @staticmethod
-    def _json(response: httpx.Response) -> dict[str, Any]:
+    def _json(response: httpx2.Response) -> dict[str, Any]:
         """Decode a JSON body.
 
         Raises:
@@ -154,7 +154,7 @@ class SpvClient:
         Raises:
             AnafRequestError: When SPV answers with an ``eroare`` instead of a PDF.
         """
-        response: httpx.Response = self._get("descarcare", {"id": message_id})
+        response: httpx2.Response = self._get("descarcare", {"id": message_id})
         if response.content.startswith(PDF_MAGIC):
             return response.content
         error: str = self._json(response).get("eroare", "unexpected response")

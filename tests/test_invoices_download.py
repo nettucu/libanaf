@@ -1,6 +1,6 @@
 """Tests for ``download()``: the SyncOutcome of a run and whole-run failures.
 
-ANAF is an ``httpx.MockTransport`` behind the real ``EFacturaClient``.
+ANAF is an ``httpx2.MockTransport`` behind the real ``EFacturaClient``.
 """
 
 import functools
@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-import httpx
+import httpx2
 import jwt
 import pytest
 
@@ -33,19 +33,19 @@ class FakeAnaf:
         self.listed: list[dict[str, str]] = []
         self.list_status = 200
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("/token"):
-            return httpx.Response(400, json={"error": "invalid_grant"})
+            return httpx2.Response(400, json={"error": "invalid_grant"})
         if request.url.path.endswith("listaMesajeFactura"):
-            return httpx.Response(self.list_status, json={"mesaje": self.listed})
+            return httpx2.Response(self.list_status, json={"mesaje": self.listed})
         message_id = request.url.params["id"]
         if message_id.startswith("ok"):
-            return httpx.Response(200, content=ZIP, headers={"content-type": "application/zip"})
+            return httpx2.Response(200, content=ZIP, headers={"content-type": "application/zip"})
         if message_id == "refused":
-            return httpx.Response(
+            return httpx2.Response(
                 200, json={"eroare": "Nu aveti dreptul"}, headers={"content-type": "application/json"}
             )
-        return httpx.Response(500, text="boom")
+        return httpx2.Response(500, text="boom")
 
 
 def _token(expires_in: int) -> MemoryTokenStore:
@@ -67,7 +67,7 @@ def _download(download_dir: Path, default_cif: int | None = 1, **kwargs) -> Sync
 def setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Route the e-Factura client to a fake ANAF; return the download dir and the fake."""
     anaf = FakeAnaf()
-    client = functools.partial(EFacturaClient, transport=httpx.MockTransport(anaf))
+    client = functools.partial(EFacturaClient, transport=httpx2.MockTransport(anaf))
     monkeypatch.setattr(download_module, "EFacturaClient", client)
     return tmp_path, anaf
 

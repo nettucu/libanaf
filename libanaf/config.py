@@ -160,5 +160,5 @@ def _setup_requests_logging() -> None:
 
     http_client.HTTPConnection.debuglevel = 1
     logging.getLogger("urllib3").setLevel(logging.DEBUG)
-    logging.getLogger("httpx").setLevel(logging.DEBUG)
-    logging.getLogger("httpcore").setLevel(logging.DEBUG)
+    logging.getLogger("httpx2").setLevel(logging.DEBUG)
+    logging.getLogger("httpcore2").setLevel(logging.DEBUG)

@@ -1,6 +1,6 @@
 """Tests for ``process_invoices()``: the ProcessOutcome of a run and whole-run failures.
 
-ANAF is an ``httpx.MockTransport`` behind the real ``EFacturaClient``.
+ANAF is an ``httpx2.MockTransport`` behind the real ``EFacturaClient``.
 """
 
 import functools
@@ -9,7 +9,7 @@ import time
 import zipfile
 from pathlib import Path
 
-import httpx
+import httpx2
 import jwt
 import pytest
 
@@ -54,17 +54,17 @@ def anaf(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Route the e-Factura client to a fake ANAF that refuses XMLs containing ``REFUSE``; return the XMLs it got."""
     received: list[str] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("/token"):
-            return httpx.Response(400, json={"error": "invalid_grant"})
+            return httpx2.Response(400, json={"error": "invalid_grant"})
         body = request.content.decode()
         received.append(body)
         if "REFUSE" in body:
-            return httpx.Response(200, json={"eroare": "XML invalid"}, headers={"content-type": "application/json"})
-        return httpx.Response(200, content=PDF, headers={"content-type": "application/pdf"})
+            return httpx2.Response(200, json={"eroare": "XML invalid"}, headers={"content-type": "application/json"})
+        return httpx2.Response(200, content=PDF, headers={"content-type": "application/pdf"})
 
     monkeypatch.setattr(
-        process_module, "EFacturaClient", functools.partial(EFacturaClient, transport=httpx.MockTransport(handler))
+        process_module, "EFacturaClient", functools.partial(EFacturaClient, transport=httpx2.MockTransport(handler))
     )
     return received
 
