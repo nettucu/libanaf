@@ -6,7 +6,7 @@ import stat
 import sys
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 from typer.testing import CliRunner
 
@@ -37,20 +37,20 @@ LIST_OK = {
 
 
 class FakeSession:
-    """SpvSession backed by an httpx MockTransport."""
+    """SpvSession backed by an httpx2 MockTransport."""
 
     def __init__(self, handler) -> None:
         self.handler = handler
 
-    def client(self) -> httpx.Client:
-        return httpx.Client(base_url=BASE_URL, transport=httpx.MockTransport(self.handler), follow_redirects=True)
+    def client(self) -> httpx2.Client:
+        return httpx2.Client(base_url=BASE_URL, transport=httpx2.MockTransport(self.handler), follow_redirects=True)
 
 
 def _json_handler(payload: dict, seen: list | None = None):
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         if seen is not None:
             seen.append(request)
-        return httpx.Response(200, json=payload)
+        return httpx2.Response(200, json=payload)
 
     return handler
 
@@ -92,7 +92,7 @@ def test_cookie_jar_missing_raises(tmp_path: Path) -> None:
 
 
 def test_list_messages_parses() -> None:
-    seen: list[httpx.Request] = []
+    seen: list[httpx2.Request] = []
     result = SpvClient(FakeSession(_json_handler(LIST_OK, seen))).list_messages(30, "123")
     assert seen[0].url.params["zile"] == "30" and seen[0].url.params["cif"] == "123"
     assert [m.id for m in result.mesaje] == ["111", "222"]
@@ -113,10 +113,10 @@ def test_list_messages_rights_error() -> None:
 
 
 def test_redirect_to_login_is_session_error() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         if request.url.path.startswith("/SPVWS2"):
-            return httpx.Response(302, headers={"location": "/my.policy"})
-        return httpx.Response(200, html="<html>login</html>")
+            return httpx2.Response(302, headers={"location": "/my.policy"})
+        return httpx2.Response(200, html="<html>login</html>")
 
     with pytest.raises(SpvSessionError):
         SpvClient(FakeSession(handler)).list_messages()
@@ -124,18 +124,18 @@ def test_redirect_to_login_is_session_error() -> None:
 
 def test_html_200_on_rest_path_is_session_error() -> None:
     with pytest.raises(SpvSessionError):
-        SpvClient(FakeSession(lambda r: httpx.Response(200, html="<html>login</html>"))).list_messages()
+        SpvClient(FakeSession(lambda r: httpx2.Response(200, html="<html>login</html>"))).list_messages()
 
 
 def test_download_pdf_and_error() -> None:
-    pdf = SpvClient(FakeSession(lambda r: httpx.Response(200, content=b"%PDF-1.4 x"))).download("1")
+    pdf = SpvClient(FakeSession(lambda r: httpx2.Response(200, content=b"%PDF-1.4 x"))).download("1")
     assert pdf.startswith(b"%PDF")
     with pytest.raises(AnafRequestError):
         SpvClient(FakeSession(_json_handler({"titlu": "x", "eroare": "id invalid"}))).download("1")
 
 
 def test_request_drops_none_params() -> None:
-    seen: list[httpx.Request] = []
+    seen: list[httpx2.Request] = []
     request_id = SpvClient(FakeSession(_json_handler({"id_solicitare": 42}, seen))).request(
         "D300", "123", an=2026, luna=9, motiv=None
     )
@@ -156,16 +156,16 @@ def test_cli_import_and_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     assert result.exit_code == 0, result.output
     assert json.loads((tmp_path / "c.json").read_text()) == {"MRHSession": "abc", "F5_ST": "def"}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         assert request.headers["cookie"]
         if request.url.path.endswith("listaMesaje"):
-            return httpx.Response(200, json=LIST_OK)
-        return httpx.Response(200, content=b"%PDF-1.4 " + request.url.params["id"].encode())
+            return httpx2.Response(200, json=LIST_OK)
+        return httpx2.Response(200, content=b"%PDF-1.4 " + request.url.params["id"].encode())
 
-    real_client = httpx.Client
+    real_client = httpx2.Client
     monkeypatch.setattr(
-        "libanaf.spv.session.httpx.Client",
-        lambda **kw: real_client(**kw, transport=httpx.MockTransport(handler)),
+        "libanaf.spv.session.httpx2.Client",
+        lambda **kw: real_client(**kw, transport=httpx2.MockTransport(handler)),
     )
     result = runner.invoke(app, ["spv", "download"])
     assert result.exit_code == 0, result.output
@@ -190,15 +190,15 @@ def test_cli_list_request_and_expired_session(tmp_path: Path, monkeypatch: pytes
 
     CookieJarSession(settings.spv.cookie_file, BASE_URL, 5).save({"MRHSession": "abc"})
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("cerere"):
-            return httpx.Response(200, json={"id_solicitare": 77})
-        return httpx.Response(200, json=LIST_OK)
+            return httpx2.Response(200, json={"id_solicitare": 77})
+        return httpx2.Response(200, json=LIST_OK)
 
-    real_client = httpx.Client
+    real_client = httpx2.Client
     monkeypatch.setattr(
-        "libanaf.spv.session.httpx.Client",
-        lambda **kw: real_client(**kw, transport=httpx.MockTransport(handler)),
+        "libanaf.spv.session.httpx2.Client",
+        lambda **kw: real_client(**kw, transport=httpx2.MockTransport(handler)),
     )
     result = runner.invoke(app, ["spv", "list", "--days", "10"])
     assert result.exit_code == 0 and "RECIPISA" in result.output
@@ -217,10 +217,10 @@ def test_download_new_skips_stored_and_reports_failures(tmp_path: Path) -> None:
     stored.parent.mkdir(parents=True)
     stored.write_bytes(b"%PDF-old")
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("listaMesaje"):
-            return httpx.Response(200, json=LIST_OK)
-        return httpx.Response(200, json={"titlu": "x", "eroare": "id invalid"})
+            return httpx2.Response(200, json=LIST_OK)
+        return httpx2.Response(200, json={"titlu": "x", "eroare": "id invalid"})
 
     result = download_new(SpvClient(FakeSession(handler)), tmp_path)
     assert result.total == 2 and result.downloaded == []

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-import httpx
+import httpx2
 import pytest
 
 from libanaf.auth import EnvFileTokenStore, MemoryTokenStore, OAuthFlow
@@ -17,8 +17,8 @@ AUTH = AuthSettings(client_id="c", client_secret="s", redirect_uri="https://loca
 TOKEN = {"access_token": "A", "refresh_token": "R", "token_type": "Bearer", "expires_in": 3600}
 
 
-def _exchange(store: MemoryTokenStore, handler: Callable[[httpx.Request], httpx.Response]) -> dict[str, Any]:
-    flow = OAuthFlow(AUTH, store, transport=httpx.MockTransport(handler))
+def _exchange(store: MemoryTokenStore, handler: Callable[[httpx2.Request], httpx2.Response]) -> dict[str, Any]:
+    flow = OAuthFlow(AUTH, store, transport=httpx2.MockTransport(handler))
     return asyncio.run(flow.exchange_code("CODE", "STATE"))
 
 
@@ -35,9 +35,9 @@ def test_authorization_url_carries_client_state_and_jwt_flag() -> None:
 def test_exchange_code_saves_and_returns_the_token() -> None:
     store = MemoryTokenStore()
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         assert parse_qs(request.content.decode())["code"] == ["CODE"]
-        return httpx.Response(200, json=TOKEN)
+        return httpx2.Response(200, json=TOKEN)
 
     token = _exchange(store, handler)
 
@@ -46,8 +46,8 @@ def test_exchange_code_saves_and_returns_the_token() -> None:
 
 
 def test_refused_code_raises_authorization_error() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(400, json={"error": "invalid_grant"})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(400, json={"error": "invalid_grant"})
 
     with pytest.raises(AuthorizationError, match="invalid_grant"):
         _exchange(MemoryTokenStore(), handler)
@@ -59,7 +59,7 @@ def test_token_that_cannot_be_saved_raises() -> None:
             raise OSError("read-only")
 
     with pytest.raises(TokenStoreError, match="read-only"):
-        _exchange(BrokenStore(), lambda r: httpx.Response(200, json=TOKEN))
+        _exchange(BrokenStore(), lambda r: httpx2.Response(200, json=TOKEN))
 
 
 def test_env_file_store_round_trip_keeps_other_entries(tmp_path: Path) -> None:

@@ -2,7 +2,7 @@
 
 SPVWS2 sits behind an F5 BIG-IP APM: the qualified certificate is only used once, during the
 ``/my.policy`` bootstrap, after which the APM cookies (``MRHSession``, ``LastMRH_Session``,
-``F5_ST``) authorize every request. A session provider hands out an ``httpx.Client`` carrying
+``F5_ST``) authorize every request. A session provider hands out an ``httpx2.Client`` carrying
 whatever that bootstrap produced, so the SPV client does not care how the session was obtained.
 
 Today the only provider is :class:`CookieJarSession` (cookies bootstrapped in a browser with a
@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 from typing import Protocol
 
-import httpx
+import httpx2
 
 from libanaf.exceptions import SpvSessionError
 
@@ -24,9 +24,9 @@ logger = logging.getLogger(__name__)
 
 
 class SpvSession(Protocol):
-    """Anything that can produce an ``httpx.Client`` authorized for SPVWS2."""
+    """Anything that can produce an ``httpx2.Client`` authorized for SPVWS2."""
 
-    def client(self) -> httpx.Client:
+    def client(self) -> httpx2.Client:
         """Return a client whose requests are accepted by SPVWS2."""
         ...
 
@@ -117,14 +117,14 @@ class CookieJarSession:
         with open(self.cookie_file) as f:
             return json.load(f)
 
-    def client(self) -> httpx.Client:
-        """Return an ``httpx.Client`` carrying the imported cookies.
+    def client(self) -> httpx2.Client:
+        """Return an ``httpx2.Client`` carrying the imported cookies.
 
         Returns:
             Client bound to ``base_url`` that follows redirects (the APM may insert a
             ``/my.policy_nonce`` revalidation hop).
         """
-        return httpx.Client(
+        return httpx2.Client(
             base_url=self.base_url,
             cookies=self.load(),
             timeout=self.timeout,

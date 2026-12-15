@@ -25,6 +25,6 @@ personal data in `.gitleaks.toml`.
 
 ## Tests
 
-- Pytest, offline. Mock `httpx` / ANAF calls; never hit live endpoints.
+- Pytest, offline. Mock `httpx2` / ANAF calls; never hit live endpoints.
 - New code in a module keeps its coverage at 85% or more.
 - UBL parse fixes add the minimal failing XML (anonymised) to `tests/fixtures/` and a test that parses it.

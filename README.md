@@ -19,7 +19,7 @@ See also: [Architecture](docs/architecture.md) · [Glossary](GLOSSARY.md) · [Co
 ## Features
 
 - **Python library API** (`import libanaf`) and **CLI** (`libanaf invoices ...`) via Typer
-- **Asynchronous HTTP** calls (httpx) with automatic retry and exponential backoff
+- **Asynchronous HTTP** calls (httpx2) with automatic retry and exponential backoff
 - **Token storage** via pydantic-settings and `.env` files (`secrets/.env`)
 - **UBL 2.1 + RO-CIUS** invoice and credit note parsing (pydantic-xml)
 - **Invoice summary** and **product-level summary** with precise discount allocation

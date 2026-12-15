@@ -157,7 +157,7 @@ Notifications are **disabled by default** (`email_to` is unset). Set `LIBANAF_NO
 
 | Library | Purpose |
 |---|---|
-| `httpx` | Async HTTP client |
+| `httpx2` | Async HTTP client |
 | `authlib` | OAuth2 Authorization Code flow |
 | `pydantic-settings` | Typed configuration from env vars |
 | `pydantic-xml` | UBL XML deserialization |

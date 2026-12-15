@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-import httpx
+import httpx2
 from tenacity import AsyncRetrying, before_sleep_log, retry_if_exception, stop_after_attempt, wait_exponential
 
 from libanaf.config import RetrySettings
@@ -19,10 +19,10 @@ def is_transient(error: BaseException) -> bool:
     Returns:
         bool: ``True`` for a transient failure; a 4xx other than 429 is not retried.
     """
-    if isinstance(error, httpx.HTTPStatusError):
+    if isinstance(error, httpx2.HTTPStatusError):
         status = error.response.status_code
         return status >= 500 or status == 429
-    return isinstance(error, httpx.TransportError)
+    return isinstance(error, httpx2.TransportError)
 
 
 def anaf_retrying(settings: RetrySettings, logger: logging.Logger) -> AsyncRetrying:

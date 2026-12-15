@@ -38,12 +38,12 @@
       "handlers": ["console", "file"],
       "propagate": true
     },
-    "httpx": {
+    "httpx2": {
       "level": "ERROR",
       "handlers": ["console", "file"],
       "propagate": true
     },
-    "httpcore": {
+    "httpcore2": {
       "level": "ERROR",
       "handlers": ["console", "file"],
       "propagate": true

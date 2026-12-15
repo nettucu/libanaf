@@ -3,7 +3,7 @@
 import logging
 from typing import Any
 
-import httpx
+import httpx2
 from authlib.common.errors import AuthlibBaseError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 
@@ -22,12 +22,12 @@ class OAuthFlow:
     """
 
     def __init__(
-        self, auth: AuthSettings, store: TokenStore, transport: httpx.AsyncBaseTransport | None = None
+        self, auth: AuthSettings, store: TokenStore, transport: httpx2.AsyncBaseTransport | None = None
     ) -> None:
         """Args:
         auth: OAuth client credentials and ANAF endpoints.
         store: Where ``exchange_code`` saves the token.
-        transport: httpx transport, for tests.
+        transport: httpx2 transport, for tests.
         """
         self.auth = auth
         self.store = store

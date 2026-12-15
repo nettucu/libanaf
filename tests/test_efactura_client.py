@@ -1,11 +1,11 @@
-"""``EFacturaClient`` over ``httpx.MockTransport``: calls, token refresh and error translation."""
+"""``EFacturaClient`` over ``httpx2.MockTransport``: calls, token refresh and error translation."""
 
 import asyncio
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-import httpx
+import httpx2
 import jwt
 import pytest
 
@@ -38,25 +38,25 @@ def _jwt(expires_in: int) -> str:
 
 
 def _run(
-    handler: Callable[[httpx.Request], httpx.Response],
+    handler: Callable[[httpx2.Request], httpx2.Response],
     call: Callable[[EFacturaClient], Awaitable[Any]],
     store: MemoryTokenStore | None = None,
 ) -> Any:
     store = store or MemoryTokenStore({"access_token": _jwt(3600), "refresh_token": "R1"})
 
     async def go():
-        async with EFacturaClient(AUTH, EFACTURA, RETRY, store, transport=httpx.MockTransport(handler)) as client:
+        async with EFacturaClient(AUTH, EFACTURA, RETRY, store, transport=httpx2.MockTransport(handler)) as client:
             return await call(client)
 
     return asyncio.run(go())
 
 
 def test_list_messages_returns_typed_messages() -> None:
-    seen: list[httpx.Request] = []
+    seen: list[httpx2.Request] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen.append(request)
-        return httpx.Response(200, json={"mesaje": [MESSAGE]})
+        return httpx2.Response(200, json={"mesaje": [MESSAGE]})
 
     messages = _run(handler, lambda c: c.list_messages(7, 123))
 
@@ -65,24 +65,24 @@ def test_list_messages_returns_typed_messages() -> None:
 
 
 def test_list_messages_eroare_payload_raises() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"eroare": "CIF invalid"})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"eroare": "CIF invalid"})
 
     with pytest.raises(AnafRequestError, match="CIF invalid"):
         _run(handler, lambda c: c.list_messages(7, 1))
 
 
 def test_download_zip_returns_bytes() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         assert request.url.params["id"] == "3001"
-        return httpx.Response(200, content=b"PK zip", headers={"content-type": "application/zip"})
+        return httpx2.Response(200, content=b"PK zip", headers={"content-type": "application/zip"})
 
     assert _run(handler, lambda c: c.download_zip("3001")) == b"PK zip"
 
 
 def test_download_zip_eroare_payload_is_a_message_error() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"eroare": "Nu aveti dreptul"}, headers={"content-type": "application/json"})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"eroare": "Nu aveti dreptul"}, headers={"content-type": "application/json"})
 
     with pytest.raises(AnafMessageError) as excinfo:
         _run(handler, lambda c: c.download_zip("3001"))
@@ -91,9 +91,9 @@ def test_download_zip_eroare_payload_is_a_message_error() -> None:
 
 
 def test_xml2pdf_posts_the_xml_and_returns_the_pdf() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         assert request.content == b"<Invoice/>"
-        return httpx.Response(200, content=b"%PDF", headers={"content-type": "application/pdf"})
+        return httpx2.Response(200, content=b"%PDF", headers={"content-type": "application/pdf"})
 
     assert _run(handler, lambda c: c.xml2pdf("<Invoice/>")) == b"%PDF"
 
@@ -103,14 +103,14 @@ def test_expired_access_token_is_refreshed_and_saved_before_the_request() -> Non
     fresh = _jwt(3600)
     store = MemoryTokenStore({"access_token": _jwt(-10), "refresh_token": "R1"})
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         if request.url.path == "/token":
-            return httpx.Response(
+            return httpx2.Response(
                 200, json={"access_token": fresh, "refresh_token": "R2", "token_type": "Bearer", "expires_in": 3600}
             )
         assert store.token == {"access_token": fresh, "refresh_token": "R2"}
         assert request.headers["authorization"] == f"Bearer {fresh}"
-        return httpx.Response(200, json={"mesaje": []})
+        return httpx2.Response(200, json={"mesaje": []})
 
     assert _run(handler, lambda c: c.list_messages(1, 1), store) == []
 
@@ -118,8 +118,8 @@ def test_expired_access_token_is_refreshed_and_saved_before_the_request() -> Non
 def test_refused_refresh_token_raises_token_expired() -> None:
     store = MemoryTokenStore({"access_token": _jwt(-10), "refresh_token": "dead"})
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(400, json={"error": "invalid_grant"})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(400, json={"error": "invalid_grant"})
 
     with pytest.raises(TokenExpiredError):
         _run(handler, lambda c: c.list_messages(1, 1), store)
@@ -127,7 +127,7 @@ def test_refused_refresh_token_raises_token_expired() -> None:
 
 def test_no_stored_token_raises_token_expired() -> None:
     with pytest.raises(TokenExpiredError):
-        _run(lambda r: httpx.Response(200), lambda c: c.list_messages(1, 1), MemoryTokenStore())
+        _run(lambda r: httpx2.Response(200), lambda c: c.list_messages(1, 1), MemoryTokenStore())
 
 
 def test_refreshed_token_that_cannot_be_saved_stops_the_call() -> None:
@@ -138,9 +138,9 @@ def test_refreshed_token_that_cannot_be_saved_stops_the_call() -> None:
     store = BrokenStore({"access_token": _jwt(-10), "refresh_token": "R1"})
     calls: list[str] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         calls.append(request.url.path)
-        return httpx.Response(200, json={"access_token": _jwt(3600), "refresh_token": "R2", "token_type": "Bearer"})
+        return httpx2.Response(200, json={"access_token": _jwt(3600), "refresh_token": "R2", "token_type": "Bearer"})
 
     with pytest.raises(TokenStoreError, match="disk full"):
         _run(handler, lambda c: c.list_messages(1, 1), store)
@@ -148,7 +148,7 @@ def test_refreshed_token_that_cannot_be_saved_stops_the_call() -> None:
 
 
 def test_5xx_is_retried() -> None:
-    answers = iter([httpx.Response(503), httpx.Response(200, json={"mesaje": []})])
+    answers = iter([httpx2.Response(503), httpx2.Response(200, json={"mesaje": []})])
 
     assert _run(lambda r: next(answers), lambda c: c.list_messages(1, 1)) == []
 
@@ -156,9 +156,9 @@ def test_5xx_is_retried() -> None:
 def test_4xx_is_not_retried() -> None:
     calls: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         calls.append(1)
-        return httpx.Response(404, text="not found")
+        return httpx2.Response(404, text="not found")
 
     with pytest.raises(AnafRequestError, match="404"):
         _run(handler, lambda c: c.list_messages(1, 1))
@@ -168,9 +168,9 @@ def test_4xx_is_not_retried() -> None:
 def test_transport_error_after_retries_raises_anaf_request_error() -> None:
     calls: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         calls.append(1)
-        raise httpx.ConnectError("down")
+        raise httpx2.ConnectError("down")
 
     with pytest.raises(AnafRequestError, match="down"):
         _run(handler, lambda c: c.list_messages(1, 1))

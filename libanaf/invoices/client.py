@@ -5,7 +5,7 @@ import logging
 from types import TracebackType
 from typing import Any, Self
 
-import httpx
+import httpx2
 import jwt
 from authlib.common.errors import AuthlibBaseError
 from authlib.integrations.httpx_client import AsyncOAuth2Client
@@ -31,13 +31,13 @@ class EFacturaMessage(BaseModel):
     detalii: str
 
 
-def _is_error_payload(response: httpx.Response) -> bool:
+def _is_error_payload(response: httpx2.Response) -> bool:
     """ANAF answers some failures with HTTP 200 and a JSON or text body instead of the file."""
     content_type = response.headers.get("content-type", "")
     return any(kind in content_type for kind in ("application/json", "text/plain"))
 
 
-def _eroare(response: httpx.Response) -> str:
+def _eroare(response: httpx2.Response) -> str:
     """Return ANAF's error text from an error payload."""
     try:
         return str(response.json().get("eroare", response.text))
@@ -57,14 +57,14 @@ class EFacturaClient:
         efactura: EfacturaSettings,
         retry: RetrySettings,
         store: TokenStore,
-        transport: httpx.AsyncBaseTransport | None = None,
+        transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         """Args:
         auth: OAuth client credentials and the token endpoint.
         efactura: e-Factura endpoint URLs.
         retry: Retry policy for transient failures.
         store: Holds the token; a refreshed token is saved here before the request continues.
-        transport: httpx transport, for tests.
+        transport: httpx2 transport, for tests.
         """
         self.efactura = efactura
         self.retry = retry
@@ -100,7 +100,7 @@ class EFacturaClient:
         save_issued_token(self.store, token)
         logger.info("Refreshed the ANAF access token and saved it")
 
-    async def _request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+    async def _request(self, method: str, url: str, **kwargs: Any) -> httpx2.Response:
         """Send a request, retrying transient failures, and translate what still fails.
 
         Raises:
@@ -118,9 +118,9 @@ class EFacturaClient:
                     return response
         except AuthlibBaseError as e:
             raise TokenExpiredError(f"ANAF OAuth2 token is expired and cannot be refreshed: {e}") from e
-        except httpx.HTTPStatusError as e:
+        except httpx2.HTTPStatusError as e:
             raise AnafRequestError(f"HTTP Error {e.response.status_code}: {e.response.text}") from e
-        except httpx.HTTPError as e:
+        except httpx2.HTTPError as e:
             raise AnafRequestError(f"Request to ANAF failed: {e!r}") from e
         raise AssertionError("unreachable: anaf_retrying re-raises the last error")
 
