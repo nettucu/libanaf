@@ -15,6 +15,8 @@ state/*
 # Agent config: only shared skills are tracked
 .claude/*
 !.claude/skills
+!.claude/settings.json
+!.claude/hooks
 .agent/*
 !.agent/skills/
 
