@@ -230,4 +230,10 @@ libanaf
   them from `ctx.obj`. `tests/test_library_boundary.py` enforces it.
 - UBL discount math: `LineExtensionAmount` is gross; `AllowanceCharge.Amount` is negative for discounts; taxable = gross − |discount|; VAT is calculated on the taxable amount.
 - ANAF message retention window: 60 days.
-- `libanaf/invoices/` has no dependency on `typer` or `rich` — display logic lives exclusively in `libanaf/cli/invoices/`.
+- Library packages do not import `typer`; display logic lives in `libanaf/cli/`. Exception still to clean up:
+  `invoices/process.py` prints through a Rich console (imported locally, so `import libanaf` works without `[cli]`).
+- Consumers (cabinet) import only from the top-level `libanaf` (`__all__`, ADR 0003); a name cabinet needs is added there.
+- `libanaf/sync_report.py` is the only caller of the failure tracker and the alerts, and holds the `email_to` guard.
+- `failure_tracker` never raises: I/O errors are logged as warnings so a broken state file cannot mask the original
+  sync failure.
+- `TokenExpiredError` means the refresh token is dead: send the alert, do not retry.
